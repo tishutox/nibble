@@ -378,10 +378,9 @@ function ConsumeDialog({ product, onClose, onSuccess }: { product: Product; onCl
       {product.trackingMethod !== 'WHOLE_UNIT' && product.sealed > 0 && <details className="secondary-details"><summary>{t('otherPackageActions')}</summary><button className="button button-quiet button-wide" disabled={busy || wholePackageBusy || openBusy || (!isDemo && !online)} onClick={() => void consumeSealed()}>{wholePackageBusy ? 'Saving…' : 'Consume a whole sealed package unopened'}</button><button className="button button-quiet button-wide" disabled={busy || wholePackageBusy || openBusy || (!isDemo && !online)} onClick={() => void openSealed()}>{openBusy ? 'Opening…' : 'Open a sealed package without consuming'}</button></details>}
       {packageAvailable && <button className="button button-danger button-wide" disabled={!isDemo && !online} onClick={() => setDiscardOpen(true)}><Trash2 size={16} />Report this package as unsuitable</button>}
       {!editingVisuals && <DeleteProductButton product={product} onDeleted={() => onSuccess(`${product.name} wurde gelöscht.`)} />}
-      <details className="secondary-details"><summary>{t('productDetailsAndCustomization')}</summary>
-        {!editingVisuals ? <button className="text-link visual-edit-toggle" type="button" onClick={() => setEditingVisuals(true)}>Bild, Icon und Labels bearbeiten</button>
-          : <EditProductVisuals product={product} onDone={() => setEditingVisuals(false)} />}
-      </details>
+      {!editingVisuals
+        ? <button className="button button-quiet button-wide visual-edit-toggle" type="button" onClick={() => setEditingVisuals(true)}><SvgIcon name="package-pen" size={16} />Bild/Banner, Icon und Labels bearbeiten</button>
+        : <EditProductVisuals product={product} onDone={() => setEditingVisuals(false)} />}
       <div className="modal-actions"><button className="button button-quiet" onClick={onClose}>Cancel</button><button className="button button-primary" disabled={busy || (!isDemo && !online) || (!product.sealed && !inventory.opened.length) || invalidAmount} onClick={() => void submit()}>{busy ? 'Saving…' : consumptionLabel} <ArrowRight size={16} /></button></div>
     </section>
     {discardOpen && packageAvailable && <DiscardDialog packageId={packageAvailable.id} onClose={() => setDiscardOpen(false)} onDone={() => onSuccess(`${packageAvailable.code} recorded as food waste.`)} />}
@@ -420,7 +419,7 @@ function DeleteProductButton({ product, compact = false, onDeleted }: { product:
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const empty = product.sealed === 0 && !state.packages.some((item) => item.productId === product.id && item.status === 'OPENED')
-  if (!empty) return null
+  if (compact && !empty) return null
   async function remove() {
     if (!window.confirm(`„${product.name}“ wirklich löschen? Das Produkt ist leer und wird aus dem Katalog entfernt.`)) return
     setBusy(true); setError('')
@@ -428,10 +427,12 @@ function DeleteProductButton({ product, compact = false, onDeleted }: { product:
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Produkt konnte nicht gelöscht werden.') }
     finally { setBusy(false) }
   }
-  if (compact) return <button type="button" className="icon-button" disabled={busy || (!isDemo && !online)} title={error || 'Leeres Produkt löschen'} aria-label={`${product.name} löschen`} onClick={() => void remove()}><Trash2 size={16} /></button>
+  if (compact) {
+    return <button type="button" className="icon-button" disabled={busy || (!isDemo && !online)} title={error || 'Leeres Produkt löschen'} aria-label={`${product.name} löschen`} onClick={() => void remove()}><Trash2 size={16} /></button>
+  }
   return <>
-    <button type="button" className="button button-danger button-wide" disabled={busy || (!isDemo && !online)} onClick={() => void remove()}>
-      <Trash2 size={16} />{busy ? 'Löschen…' : 'Leeres Produkt löschen'}
+    <button type="button" className={`button ${empty ? 'button-danger' : 'button-quiet'} button-wide`} disabled={!empty || busy || (!isDemo && !online)} title={!empty ? 'Produkte lassen sich nur ohne Bestand löschen.' : error || 'Leeres Produkt löschen'} onClick={() => void remove()}>
+      <SvgIcon name="trash" size={16} />{busy ? 'Löschen…' : empty ? 'Leeres Produkt löschen' : 'Löschen nur bei leerem Bestand'}
     </button>
     {error && <div className="inline-error" role="alert">{error}</div>}
   </>

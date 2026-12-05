@@ -130,7 +130,7 @@ kbd { padding: 2px 6px; border: 1px solid var(--border); border-radius: 5px; col
 .label-choice input { accent-color: var(--primary); }
 .visual-editor { margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
 .visual-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.visual-edit-toggle { padding: 0; border: 0; background: transparent; }
+.visual-edit-toggle { justify-content: center; }
 .inline-form .visual-fields { flex: 1 1 100%; }
 .inline-form .label-choice input { width: auto; min-height: 0; padding: 0; }
 .product-stock-lines { display: grid; gap: 6px; margin-top: 13px; color: var(--muted); font-size: 10px; }

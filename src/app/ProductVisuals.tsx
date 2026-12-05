@@ -57,7 +57,7 @@ export function VisualFields({ icon, labels, image, onIconChange, onLabelsChange
     }
   }
   return <div className="visual-fields">
-    {onImageChange && <div className="field-label">Eigenes Bild (optional)
+    {onImageChange && <div className="field-label">Eigenes Bild/Banner (optional)
       <div className="image-upload">
         {image
           ? <img className="image-preview" src={image} alt="Vorschau des Produktbildes" />
@@ -73,7 +73,7 @@ export function VisualFields({ icon, labels, image, onIconChange, onLabelsChange
         </div>
       </div>
       {imageError && <span className="inline-error" role="alert">{imageError}</span>}
-      <span className="small-hint">Ein eigenes Bild ersetzt das Icon im Snack-Regal.</span>
+      <span className="small-hint">Das Bild erscheint im Snack-Regal und in Produktdetails und ersetzt dort das Standard-Icon.</span>
     </div>}
     <label className="field-label">Produkt-Icon (optional)
       <span className="icon-select">{icon ? <SvgIcon name={icon} size={22} /> : <span className="icon-auto">Auto</span>}

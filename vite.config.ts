@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       VitePWA({
-        registerType: 'prompt',
+        registerType: 'autoUpdate',
         includeAssets: ['icons/voidventory.svg', 'icons/voidventory-192.svg', 'icons/voidventory-512.svg'],
         manifest: {
           id: base,

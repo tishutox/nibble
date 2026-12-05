@@ -2,7 +2,7 @@
 
 ## GitHub Pages
 
-The repository Actions workflows install from `package-lock.json`, run lint, type-check, tests and a production build, then upload and deploy `dist` from the default branch. Pull requests run validation only. The Vite base path is built as `/<repository-name>/`; update the deploy workflow to `/` for a custom domain or root host. The Vite workflow is the only Pages deployment workflow; do not enable a competing Jekyll workflow.
+The repository Actions workflows install from `package-lock.json`, run lint, type-check, tests and a production build, then upload and deploy `dist` from the default branch. Pull requests run validation only. The service worker applies new releases automatically so installed clients do not remain on a waiting update. The Vite base path is built as `/<repository-name>/`; update the deploy workflow to `/` for a custom domain or root host. The Vite workflow is the only Pages deployment workflow; do not enable a competing Jekyll workflow.
 
 Configure repository variables:
 
