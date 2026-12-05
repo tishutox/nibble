@@ -37,6 +37,7 @@ function readableError(error: { message?: string; code?: string }): Error {
     RATE_LIMITED: 'Too many attempts. Please wait a few minutes before trying again.',
     IDEMPOTENCY_KEY_REUSED: 'This request identifier was already used for a different operation.',
     PACKAGE_NOT_OPEN: 'This package is no longer open.',
+    PRODUCT_NOT_EMPTY: 'Only empty products without stock can be deleted.',
   }
   const message = error.message ?? error.code ?? 'The request could not be completed.'
   const code = Object.keys(known).find((key) => message.includes(key))
@@ -59,6 +60,7 @@ function productFromRow(row: Record<string, unknown>, categoryNames: Map<string,
     allergens: typeof row.allergen_information === 'string' ? row.allergen_information : undefined,
     icon: isProductIcon(row.icon_key) ? row.icon_key : undefined,
     labels: Array.isArray(row.labels) ? row.labels.filter(isProductLabel) : [],
+    imageUrl: typeof row.image_path === 'string' && row.image_path ? row.image_path : undefined,
   }
 }
 
@@ -88,7 +90,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
     if (!supabase) return
     const [categoriesResult, productsResult, batchesResult, packagesResult, movementsResult, requestsResult, proposalsResult] = await Promise.all([
       supabase.from('categories').select('id,name').eq('community_id', targetCommunityId).eq('is_active', true),
-      supabase.from('products').select('id,category_id,sku,name,description,brand,tracking_method,package_capacity,unit_of_measure,minimum_sealed_stock,allergen_information,is_active,icon_key,labels')
+      supabase.from('products').select('id,category_id,sku,name,description,brand,tracking_method,package_capacity,unit_of_measure,minimum_sealed_stock,allergen_information,is_active,icon_key,labels,image_path')
         .eq('community_id', targetCommunityId).eq('is_active', true).order('name'),
       supabase.from('stock_batches').select('id,product_id,remaining_sealed_quantity,package_capacity_snapshot,best_before_date,public_contributor_name').eq('community_id', targetCommunityId).order('best_before_date', { nullsFirst: false }).order('received_at'),
       supabase.from('opened_packages').select('id,community_id,product_id,source_batch_id,package_code,initial_quantity,remaining_quantity,tracking_method_snapshot,unit_of_measure_snapshot,status,best_before_date,opened_at,recommended_use_by,closed_at,updated_at,version')
@@ -569,6 +571,51 @@ export function InventoryProvider({ children }: PropsWithChildren) {
     }))
   }, [communityId, refresh, state.products, update])
 
+  const updateProductImage = useCallback<InventoryActions['updateProductImage']>(async (productId, imageUrl) => {
+    if (imageUrl !== undefined) {
+      if (!/^data:image\/(png|jpeg|webp);base64,/.test(imageUrl)) throw new Error('Ungültiges Bildformat. Bitte PNG, JPEG oder WebP verwenden.')
+      if (imageUrl.length > 400000) throw new Error('Das Bild ist zu groß. Bitte ein kleineres Bild wählen.')
+    }
+    if (!isDemo) {
+      if (!supabase || !communityId) throw new Error('An active community membership is required.')
+      const result = await supabase.rpc('member_update_product_image', {
+        p_community_id: communityId, p_product_id: productId, p_image_path: imageUrl ?? null,
+      })
+      if (result.error) throw readableError(result.error)
+      await refresh(true)
+      return
+    }
+    if (!state.products.some((product) => product.id === productId)) throw new Error('Produkt nicht gefunden.')
+    update((current) => ({
+      ...current,
+      products: current.products.map((product) => product.id === productId ? { ...product, imageUrl } : product),
+    }))
+  }, [communityId, refresh, state.products, update])
+
+  const deleteProduct = useCallback<InventoryActions['deleteProduct']>(async (productId) => {
+    if (!isDemo) {
+      if (!supabase || !communityId) throw new Error('An active community membership is required.')
+      const result = await supabase.rpc('member_delete_empty_product', {
+        p_community_id: communityId, p_product_id: productId,
+      })
+      if (result.error) throw readableError(result.error)
+      await refresh(true)
+      return
+    }
+    update((current) => {
+      const product = current.products.find((item) => item.id === productId)
+      if (!product) throw new Error('Produkt nicht gefunden.')
+      if (product.sealed > 0 || current.packages.some((item) => item.productId === productId && item.status === 'OPENED')) {
+        throw new Error('Only empty products without stock can be deleted.')
+      }
+      return {
+        ...current,
+        products: current.products.filter((item) => item.id !== productId),
+        packages: current.packages.filter((item) => item.productId !== productId),
+      }
+    })
+  }, [communityId, refresh, update])
+
   const submitProposal = useCallback<InventoryActions['submitProposal']>(async (draft, quantity) => {
     if (!isDemo) {
       if (!supabase || !communityId) throw new Error('Redeem a community invitation before suggesting products.')
@@ -624,8 +671,8 @@ export function InventoryProvider({ children }: PropsWithChildren) {
 
   const value = useMemo(() => ({
     state, isDemo, loading, error, userId, communityId, membershipRole, categories, startGuest, signInAdmin,
-    redeemInvitation, signOut, refresh, consume, consumeSealedPackages, openPackage, discardPackage, receive, addRequest, vote, addProduct, updateProductVisuals, submitProposal, finalizeStocktake,
-  }), [state, loading, error, userId, communityId, membershipRole, categories, startGuest, signInAdmin, redeemInvitation, signOut, refresh, consume, consumeSealedPackages, openPackage, discardPackage, receive, addRequest, vote, addProduct, updateProductVisuals, submitProposal, finalizeStocktake])
+    redeemInvitation, signOut, refresh, consume, consumeSealedPackages, openPackage, discardPackage, receive, addRequest, vote, addProduct, updateProductVisuals, updateProductImage, deleteProduct, submitProposal, finalizeStocktake,
+  }), [state, loading, error, userId, communityId, membershipRole, categories, startGuest, signInAdmin, redeemInvitation, signOut, refresh, consume, consumeSealedPackages, openPackage, discardPackage, receive, addRequest, vote, addProduct, updateProductVisuals, updateProductImage, deleteProduct, submitProposal, finalizeStocktake])
 
   return <InventoryContext.Provider value={value}>{children}</InventoryContext.Provider>
 }

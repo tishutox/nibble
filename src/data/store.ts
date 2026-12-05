@@ -25,6 +25,8 @@ export interface InventoryActions {
   vote: (requestId: string, direction: 1 | -1) => Promise<void>
   addProduct: (product: Omit<Product, 'id' | 'sealed' | 'active'>, quantity: number, contributorName?: string) => Promise<void>
   updateProductVisuals: (productId: string, icon: ProductIcon | undefined, labels: ProductLabel[]) => Promise<void>
+  updateProductImage: (productId: string, imageUrl: string | undefined) => Promise<void>
+  deleteProduct: (productId: string) => Promise<void>
   submitProposal: (product: Omit<Product, 'id' | 'sealed' | 'active'>, quantity: number) => Promise<void>
   finalizeStocktake: (counts: Record<string, number>) => Promise<void>
 }

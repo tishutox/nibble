@@ -138,8 +138,11 @@ function PageTitle({ eyebrow, title, description, action }: { eyebrow?: string; 
 }
 
 function ProductGlyph({ product, large = false }: { product: Product; large?: boolean }) {
-  const icon = product.category === 'Getränke' ? '🥤' : product.category.includes('Salzige') ? '🥨' : '🍪'
-  return <div className={`product-visual ${large ? 'visual-large' : ''}`} aria-hidden="true">{product.icon ? <SvgIcon name={product.icon} size={large ? 72 : 28} /> : <span>{icon}</span>}<small>{product.brand}</small></div>
+  const fallback = product.category === 'Getränke' ? 'cup-soda' : product.category.includes('Salzige') ? 'pretzel' : 'cookie'
+  return <div className={`product-visual ${large ? 'visual-large' : ''}`} aria-hidden="true">
+    {product.imageUrl ? <img className="product-image" src={product.imageUrl} alt="" /> : <SvgIcon name={product.icon ?? fallback} size={large ? 72 : 28} />}
+    <small>{product.brand}</small>
+  </div>
 }
 
 function ProductCard({ product, onSelect }: { product: Product; onSelect: () => void }) {
@@ -181,7 +184,7 @@ function SnackHome() {
   const openedCount = state.packages.filter((item) => item.status === 'OPENED').length
   return <>
     <section className="welcome-row">
-      <div><div className="eyebrow">nibble[] · COMMUNITY</div><h1>{t('snackTime')} <span className="wave">✦</span></h1><p>{t('snackSubtitle')}</p></div>
+      <div><div className="eyebrow">nibble[] · COMMUNITY</div><h1>{t('snackTime')} <Sparkles size={24} /></h1><p>{t('snackSubtitle')}</p></div>
       <div className="welcome-note"><Sparkles size={16} /><span>Gemeinsam gut versorgt</span></div>
     </section>
     <section className="open-summary">
@@ -263,7 +266,7 @@ function ConsumeDialog({ product, onClose, onSuccess }: { product: Product; onCl
       <h2 id="consume-title">{product.name}</h2>
       <ProductLabels labels={product.labels} />
       <p className="small-hint">Labels sind ungeprüfte Community-Angaben; fehlende Labels sind keine Entwarnung. Bitte Verpackung prüfen.</p>
-      {!editingVisuals ? <button className="text-link visual-edit-toggle" type="button" onClick={() => setEditingVisuals(true)}>Icon und Labels bearbeiten</button>
+      {!editingVisuals ? <button className="text-link visual-edit-toggle" type="button" onClick={() => setEditingVisuals(true)}>Bild, Icon und Labels bearbeiten</button>
         : <EditProductVisuals product={product} onDone={() => setEditingVisuals(false)} />}
       {product.allergens && <p className="allergen-note"><AlertCircle size={15} /> Contains: {product.allergens}</p>}
       {(batches.some((batch) => batch.contributorName) || inventory.opened.some((item) => item.contributorName)) &&
@@ -297,6 +300,7 @@ function ConsumeDialog({ product, onClose, onSuccess }: { product: Product; onCl
       {error && <div className="inline-error" role="alert">{error}</div>}
       {product.trackingMethod !== 'WHOLE_UNIT' && product.sealed > 0 && <><button className="button button-quiet button-wide" disabled={busy || wholePackageBusy || openBusy || (!isDemo && !online)} onClick={() => void consumeSealed()}>{wholePackageBusy ? 'Saving…' : 'Consume a whole sealed package unopened'}</button><button className="button button-quiet button-wide" disabled={busy || wholePackageBusy || openBusy || (!isDemo && !online)} onClick={() => void openSealed()}>{openBusy ? 'Opening…' : 'Open a sealed package without consuming'}</button></>}
       {packageAvailable && <button className="button button-danger button-wide" disabled={!isDemo && !online} onClick={() => setDiscardOpen(true)}><Trash2 size={16} />Report this package as unsuitable</button>}
+      {!editingVisuals && <DeleteProductButton product={product} onDeleted={() => onSuccess(`${product.name} wurde gelöscht.`)} />}
       <div className="modal-actions"><button className="button button-quiet" onClick={onClose}>Cancel</button><button className="button button-primary" disabled={busy || (!isDemo && !online) || (!product.sealed && !inventory.opened.length)} onClick={() => void submit()}>{busy ? 'Saving…' : percentage ? 'Save remaining' : 'Confirm taking'} <ArrowRight size={16} /></button></div>
     </section>
     {discardOpen && packageAvailable && <DiscardDialog packageId={packageAvailable.id} onClose={() => setDiscardOpen(false)} onDone={() => onSuccess(`${packageAvailable.code} recorded as food waste.`)} />}
@@ -304,24 +308,52 @@ function ConsumeDialog({ product, onClose, onSuccess }: { product: Product; onCl
 }
 
 function EditProductVisuals({ product, onDone }: { product: Product; onDone: () => void }) {
-  const { updateProductVisuals, isDemo } = useInventory()
+  const { updateProductVisuals, updateProductImage, isDemo } = useInventory()
   const online = useOnlineStatus()
   const [icon, setIcon] = useState(product.icon)
   const [labels, setLabels] = useState<ProductLabel[]>(product.labels ?? [])
+  const [image, setImage] = useState(product.imageUrl)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   async function save(event: FormEvent) {
     event.preventDefault(); setSaving(true); setError('')
-    try { await updateProductVisuals(product.id, icon, labels); onDone() }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'Labels konnten nicht gespeichert werden.') }
+    try {
+      await updateProductVisuals(product.id, icon, labels)
+      if (image !== product.imageUrl) await updateProductImage(product.id, image)
+      onDone()
+    }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Änderungen konnten nicht gespeichert werden.') }
     finally { setSaving(false) }
   }
   return <form className="visual-editor" onSubmit={(event) => void save(event)}>
-    <VisualFields icon={icon} labels={labels} onIconChange={setIcon} onLabelsChange={setLabels} />
+    <VisualFields icon={icon} labels={labels} image={image} onIconChange={setIcon} onLabelsChange={setLabels} onImageChange={setImage} />
     {error && <div className="inline-error" role="alert">{error}</div>}
     {!isDemo && !online && <div className="inline-error" role="status">Offline – Änderungen sind nicht möglich.</div>}
-    <div className="visual-editor-actions"><button type="button" className="button button-quiet" onClick={onDone} disabled={saving}>Abbrechen</button><button type="submit" className="button button-primary" disabled={saving || (!isDemo && !online)}>{saving ? 'Speichern…' : 'Labels speichern'}</button></div>
+    <div className="visual-editor-actions"><button type="button" className="button button-quiet" onClick={onDone} disabled={saving}>Abbrechen</button><button type="submit" className="button button-primary" disabled={saving || (!isDemo && !online)}>{saving ? 'Speichern…' : 'Speichern'}</button></div>
   </form>
+}
+
+function DeleteProductButton({ product, compact = false, onDeleted }: { product: Product; compact?: boolean; onDeleted?: () => void }) {
+  const { state, deleteProduct, isDemo } = useInventory()
+  const online = useOnlineStatus()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const empty = product.sealed === 0 && !state.packages.some((item) => item.productId === product.id && item.status === 'OPENED')
+  if (!empty) return null
+  async function remove() {
+    if (!window.confirm(`„${product.name}“ wirklich löschen? Das Produkt ist leer und wird aus dem Katalog entfernt.`)) return
+    setBusy(true); setError('')
+    try { await deleteProduct(product.id); onDeleted?.() }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Produkt konnte nicht gelöscht werden.') }
+    finally { setBusy(false) }
+  }
+  if (compact) return <button type="button" className="icon-button" disabled={busy || (!isDemo && !online)} title={error || 'Leeres Produkt löschen'} aria-label={`${product.name} löschen`} onClick={() => void remove()}><Trash2 size={16} /></button>
+  return <>
+    <button type="button" className="button button-danger button-wide" disabled={busy || (!isDemo && !online)} onClick={() => void remove()}>
+      <Trash2 size={16} />{busy ? 'Löschen…' : 'Leeres Produkt löschen'}
+    </button>
+    {error && <div className="inline-error" role="alert">{error}</div>}
+  </>
 }
 
 function NumberStepper({ value, onChange, min, max }: { value: number; onChange: (value: number) => void; min: number; max: number }) {
@@ -590,10 +622,10 @@ function AdminProductsPage() {
 
 function InventoryTableProducts({ products }: { products: Product[] }) {
   const { state } = useInventory()
-  return <div className="table-card inventory-table"><table><thead><tr><th>Product</th><th>SKU</th><th>Category</th><th>Tracking</th><th>Capacity</th><th>Sealed</th><th>Opened</th><th>Minimum</th><th>Status</th></tr></thead><tbody>
+  return <div className="table-card inventory-table"><table><thead><tr><th>Product</th><th>SKU</th><th>Category</th><th>Tracking</th><th>Capacity</th><th>Sealed</th><th>Opened</th><th>Minimum</th><th>Status</th><th aria-label="Actions" /></tr></thead><tbody>
     {products.map((product) => {
       const snap = getInventorySnapshot(product, state.packages)
-      return <tr key={product.id}><td><div className="table-product"><ProductGlyph product={product} /><span><b>{product.name}</b><small>{product.brand || '—'}</small></span></div></td><td>VD-{product.id.slice(0, 3).toUpperCase()}</td><td>{product.category}</td><td><span className="tracking-badge">{product.trackingMethod.replaceAll('_', ' ')}</span></td><td>{formatQuantity(product.packageCapacity, product.unit)}</td><td className="numeric">{snap.sealed}</td><td className="numeric">{snap.opened.length}</td><td>{product.minimum} packages</td><td><span className={`status-badge ${detectLowStock(product, state.packages) ? 'low' : 'healthy'}`}><i />{detectLowStock(product, state.packages) ? 'Low stock' : 'Active'}</span></td></tr>
+      return <tr key={product.id}><td><div className="table-product"><ProductGlyph product={product} /><span><b>{product.name}</b><small>{product.brand || '—'}</small></span></div></td><td>VD-{product.id.slice(0, 3).toUpperCase()}</td><td>{product.category}</td><td><span className="tracking-badge">{product.trackingMethod.replaceAll('_', ' ')}</span></td><td>{formatQuantity(product.packageCapacity, product.unit)}</td><td className="numeric">{snap.sealed}</td><td className="numeric">{snap.opened.length}</td><td>{product.minimum} packages</td><td><span className={`status-badge ${detectLowStock(product, state.packages) ? 'low' : 'healthy'}`}><i />{detectLowStock(product, state.packages) ? 'Low stock' : 'Active'}</span></td><td><DeleteProductButton product={product} compact /></td></tr>
     })}
   </tbody></table></div>
 }

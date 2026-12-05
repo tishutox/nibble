@@ -57,7 +57,7 @@ it('loads vote totals and the current vote without exposing voter identities', a
     const data = table === 'snack_requests'
       ? [{ id: 'request-id', requested_name: 'Snack', status: 'OPEN', created_at: '2026-01-01' }]
       : table === 'products'
-        ? [{ id: 'product-id', category_id: 'category-id', name: 'Snack', tracking_method: 'PIECE_BASED', package_capacity: 15, unit_of_measure: 'pieces', minimum_sealed_stock: 1, is_active: true, icon_key: 'can-soda', labels: ['vegan', 'nuts'] }]
+        ? [{ id: 'product-id', category_id: 'category-id', name: 'Snack', tracking_method: 'PIECE_BASED', package_capacity: 15, unit_of_measure: 'pieces', minimum_sealed_stock: 1, is_active: true, icon_key: 'can-soda', labels: ['vegan', 'nuts'], image_path: 'data:image/png;base64,AAAA' }]
       : table === 'stock_batches'
         ? [{ id: 'batch-id', product_id: 'product-id', remaining_sealed_quantity: 1, package_capacity_snapshot: 15, public_contributor_name: 'Anna' },
           { id: 'opened-batch', product_id: 'product-id', remaining_sealed_quantity: 0, package_capacity_snapshot: 18, public_contributor_name: 'Ben' }]
@@ -93,7 +93,7 @@ it('loads vote totals and the current vote without exposing voter identities', a
   expect(result.current.state.requests[0].downvotes).toBe(1)
   expect(result.current.state.requests[0].myVote).toBe(-1)
   expect(result.current.state.products[0].sealedBatches?.[0].contributorName).toBe('Anna')
-  expect(result.current.state.products[0]).toMatchObject({ icon: 'can-soda', labels: ['vegan', 'nuts'] })
+  expect(result.current.state.products[0]).toMatchObject({ icon: 'can-soda', labels: ['vegan', 'nuts'], imageUrl: 'data:image/png;base64,AAAA' })
   expect(result.current.state.packages[0].contributorName).toBe('Ben')
   expect(result.current.state.movements[0].contributorName).toBe('Anna')
 
@@ -113,4 +113,14 @@ it('loads vote totals and the current vote without exposing voter identities', a
     await result.current.updateProductVisuals('product-id', undefined, ['pork'])
   })
   expect(rpc).toHaveBeenCalledWith('member_update_product_visuals', { p_community_id: 'community-id', p_product_id: 'product-id', p_icon_key: null, p_labels: ['pork'] })
+  await act(async () => {
+    await result.current.updateProductImage('product-id', 'data:image/jpeg;base64,BBBB')
+  })
+  expect(rpc).toHaveBeenCalledWith('member_update_product_image', { p_community_id: 'community-id', p_product_id: 'product-id', p_image_path: 'data:image/jpeg;base64,BBBB' })
+  await expect(result.current.updateProductImage('product-id', 'https://example.com/tracking-pixel.png')).rejects.toThrow('Ungültiges Bildformat')
+  expect(rpc).not.toHaveBeenCalledWith('member_update_product_image', expect.objectContaining({ p_image_path: 'https://example.com/tracking-pixel.png' }))
+  await act(async () => {
+    await result.current.deleteProduct('product-id')
+  })
+  expect(rpc).toHaveBeenCalledWith('member_delete_empty_product', { p_community_id: 'community-id', p_product_id: 'product-id' })
 })

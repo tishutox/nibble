@@ -39,6 +39,7 @@ export interface Product {
   allergens?: string
   icon?: ProductIcon
   labels?: ProductLabel[]
+  imageUrl?: string
 }
 
 export interface OpenPackage {
