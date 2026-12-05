@@ -85,7 +85,7 @@ Never put a Supabase service-role key, database password or other private creden
 ## Supabase setup
 
 1. Create a Supabase project and configure Auth to allow anonymous sign-in and administrator email/password sign-in. Disable public permanent-account registration.
-2. Create a Cloudflare Turnstile widget for the GitHub Pages hostname (and `localhost` for local testing). Configure its **secret key** in Supabase Auth's CAPTCHA settings and keep it there. Set the widget's **site key** as `VITE_CAPTCHA_SITE_KEY` in `.env.local` and as a GitHub Actions variable. The app renders Turnstile and sends its one-time token with anonymous sign-in; guest sign-in stays disabled when the site key is missing.
+2. Create a Cloudflare Turnstile widget for the GitHub Pages hostname (and `localhost` for local testing). Configure its **secret key** in Supabase Auth's CAPTCHA settings and keep it there. Set the widget's **site key** as `VITE_CAPTCHA_SITE_KEY` in `.env.local` and as a GitHub Actions variable. The app renders Turnstile and sends its one-time token with anonymous and administrator sign-in; both stay disabled when the site key is missing.
 3. Install the Supabase CLI and link your project.
 4. Apply migrations deliberately:
 

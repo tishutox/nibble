@@ -10,7 +10,7 @@ export interface InventoryActions {
   communityId: string | null
   membershipRole: 'MEMBER' | 'ADMIN' | null
   startGuest: (captchaToken: string) => Promise<void>
-  signInAdmin: (email: string, password: string) => Promise<void>
+  signInAdmin: (email: string, password: string, captchaToken: string) => Promise<void>
   redeemInvitation: (code: string, displayName?: string) => Promise<void>
   signOut: () => Promise<void>
   refresh: () => Promise<void>

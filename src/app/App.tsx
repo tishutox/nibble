@@ -603,20 +603,30 @@ function AdminLoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaRetry, setCaptchaRetry] = useState(0)
+  const captchaSiteKey = import.meta.env.VITE_CAPTCHA_SITE_KEY
   async function submit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('')
     try {
       if (isDemo) navigate('/admin/dashboard')
-      else { await signInAdmin(email, password); navigate('/admin/dashboard') }
+      else { await signInAdmin(email, password, captchaToken ?? ''); navigate('/admin/dashboard') }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Sign-in failed.')
+      if (!isDemo) {
+        setCaptchaToken(null)
+        setCaptchaRetry((count) => count + 1)
+      }
     } finally { setBusy(false) }
   }
   return <div className="login-screen"><div className="login-card"><Logo /><div className="login-art"><Shield size={32} /></div><span className="eyebrow">MANAGEMENT ACCESS</span><h1>Welcome back</h1><p>Sign in to manage your community inventory.</p><form onSubmit={(event) => void submit(event)}>
     <label className="field-label">Email address<input required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@community.org" /></label>
     <label className="field-label">Password<input required type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="••••••••••" /></label>
+    {!isDemo && (captchaSiteKey
+      ? <TurnstileChallenge key={captchaRetry} siteKey={captchaSiteKey} onTokenChange={setCaptchaToken} />
+      : <div className="info-box" role="status">Administrator sign-in is disabled until a Turnstile site key is configured.</div>)}
     {error && <div className="inline-error" role="alert">{error}</div>}
-    <button className="button button-primary button-wide" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={16} /></button>
+    <button className="button button-primary button-wide" disabled={busy || (!isDemo && (!captchaSiteKey || !captchaToken))}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={16} /></button>
   </form><Link className="text-link back-link" to="/snacks"><ArrowLeft size={15} />Back to snacks</Link></div></div>
 }
 

@@ -213,9 +213,10 @@ export function InventoryProvider({ children }: PropsWithChildren) {
     await refresh()
   }, [refresh])
 
-  const signInAdmin = useCallback(async (email: string, password: string) => {
+  const signInAdmin = useCallback(async (email: string, password: string, captchaToken: string) => {
     if (isDemo || !supabase) throw new Error('Administrator sign-in is unavailable.')
-    const { error: authError } = await supabase.auth.signInWithPassword({ email, password })
+    if (!captchaToken) throw new Error('Complete the CAPTCHA before continuing.')
+    const { error: authError } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken } })
     if (authError) throw readableError(authError)
     await refresh()
     const { data: membership, error: membershipError } = await supabase.from('memberships')

@@ -14,7 +14,7 @@ Ordinary snack consumption does not need a real name. Anonymous Supabase account
 
 No third-party analytics, payment processing, personal consumption leaderboard or public contribution ranking is implemented. Community operators remain responsible for access reviews, account deletion/anonymization, retention, privacy notices and applicable legal obligations.
 
-Cloudflare Turnstile is loaded only for anonymous sign-in. Its challenge request exposes browser/network information to Cloudflare; operators must disclose this in the community privacy notice.
+Cloudflare Turnstile is loaded for anonymous and administrator sign-in. Its challenge request exposes browser/network information to Cloudflare; operators must disclose this in the community privacy notice.
 
 ## Operator checklist
 
