@@ -9,6 +9,7 @@ Community-powered snack management for shared snack shelves and volunteer-run sp
 - Responsive self-service catalog with search, category filters, opened-package-first suggestions and quantity-aware consumption.
 - Four tracking methods: whole units, countable pieces, estimated percentage and grams.
 - Member-created products without moderation, batch-specific package sizes, package opening, receipts, snack requests and up/down voting.
+- Optional product icons and community-entered ingredient/dietary labels; active members can also edit them on existing products.
 - Management routes for live inventory overview, products, open packages, movements, stocktakes and analytics.
 - Explicit development demo mode with isolated browser storage; production does not silently load demo data.
 - German-default locale, English option, dark/light theme, hash routing and an installable PWA shell.
@@ -21,6 +22,8 @@ The app is designed to work at phone, tablet and desktop widths. The seeded demo
 ## Technology
 
 React, TypeScript (strict), Vite, Tailwind CSS, Lucide, React Router (`HashRouter`), Supabase JS/Auth/PostgreSQL, TanStack Query, React Hook Form, Zod, Recharts, i18next, date-fns, Vitest, React Testing Library, ESLint, Prettier, Workbox and GitHub Actions.
+
+The supplied Lucide SVG icons and the Lucide React dependency are distributed under their respective [icon](public/licenses/lucide.txt) and [package](public/licenses/lucide-react.txt) licenses.
 
 ## Architecture
 
@@ -38,6 +41,8 @@ flowchart LR
 In demo mode, changes remain in the current browser and are visibly marked. In production, the frontend requires a Supabase URL and publishable key, then requires a Supabase session and an active community membership. A guest must redeem an invitation before inventory is queried. Any active member can create products immediately and record goods receipts. The browser does not receive service-role credentials.
 
 On new products and goods receipts, the optional “Mitgebracht von” field records a name or nickname for that batch. The name is visible to community members in the product dialog; leaving it blank displays no name. Sessions remain pseudonymous. Previously recorded private contribution names are not automatically published.
+
+When adding a product, select an optional icon and labels. To update an existing product, open it in the snack shelf and choose “Icon und Labels bearbeiten”. Labels are unverified member-provided information, not an allergy or dietary guarantee; a missing label does not mean an ingredient is absent. Always check the packaging.
 
 ### Package lifecycle
 

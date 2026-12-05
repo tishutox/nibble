@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type PropsWithChildren } fro
 import { initialDemoState } from '../data/demo'
 import { InventoryContext, recordMovement, type InventoryActions } from '../data/store'
 import { validateConsumption, type InventoryState, type PackageStatus, type Product } from '../domain/inventory'
+import { isProductIcon, isProductLabel } from '../domain/productVisuals'
 import { supabase } from '../lib/supabase'
 
 const storageKey = 'voidventory:demo:v1'
@@ -56,6 +57,8 @@ function productFromRow(row: Record<string, unknown>, categoryNames: Map<string,
     active: Boolean(row.is_active),
     description: typeof row.description === 'string' ? row.description : undefined,
     allergens: typeof row.allergen_information === 'string' ? row.allergen_information : undefined,
+    icon: isProductIcon(row.icon_key) ? row.icon_key : undefined,
+    labels: Array.isArray(row.labels) ? row.labels.filter(isProductLabel) : [],
   }
 }
 
@@ -85,7 +88,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
     if (!supabase) return
     const [categoriesResult, productsResult, batchesResult, packagesResult, movementsResult, requestsResult, proposalsResult] = await Promise.all([
       supabase.from('categories').select('id,name').eq('community_id', targetCommunityId).eq('is_active', true),
-      supabase.from('products').select('id,category_id,sku,name,description,brand,tracking_method,package_capacity,unit_of_measure,minimum_sealed_stock,allergen_information,is_active')
+      supabase.from('products').select('id,category_id,sku,name,description,brand,tracking_method,package_capacity,unit_of_measure,minimum_sealed_stock,allergen_information,is_active,icon_key,labels')
         .eq('community_id', targetCommunityId).eq('is_active', true).order('name'),
       supabase.from('stock_batches').select('id,product_id,remaining_sealed_quantity,package_capacity_snapshot,best_before_date,public_contributor_name').eq('community_id', targetCommunityId).order('best_before_date', { nullsFirst: false }).order('received_at'),
       supabase.from('opened_packages').select('id,community_id,product_id,source_batch_id,package_code,initial_quantity,remaining_quantity,tracking_method_snapshot,unit_of_measure_snapshot,status,best_before_date,opened_at,recommended_use_by,closed_at,updated_at,version')
@@ -527,11 +530,12 @@ export function InventoryProvider({ children }: PropsWithChildren) {
     if (contributorName && contributorName.length > 80) throw new Error('Der Name darf höchstens 80 Zeichen lang sein.')
     if (!isDemo) {
       if (!supabase || !communityId) throw new Error('An active community membership is required.')
-      const result = await supabase.rpc('member_create_product_with_contributor', {
+      const result = await supabase.rpc('member_create_product_with_visuals', {
         p_community_id: communityId, p_name: draft.name.trim(), p_brand: draft.brand || null,
         p_category_name: draft.category, p_tracking_method: draft.trackingMethod,
         p_package_capacity: draft.packageCapacity, p_unit_of_measure: draft.unit,
         p_quantity: quantity, p_minimum_sealed_stock: draft.minimum, p_contributor_name: contributorName ?? null,
+        p_icon_key: draft.icon ?? null, p_labels: draft.labels ?? [],
       })
       if (result.error) throw readableError(result.error)
       await refresh(true)
@@ -546,6 +550,24 @@ export function InventoryProvider({ children }: PropsWithChildren) {
       }
     })
   }, [communityId, refresh, update])
+
+  const updateProductVisuals = useCallback<InventoryActions['updateProductVisuals']>(async (productId, icon, labels) => {
+    if (icon !== undefined && !isProductIcon(icon) || !labels.every(isProductLabel)) throw new Error('Ungültiges Produkt-Icon oder Label.')
+    if (!isDemo) {
+      if (!supabase || !communityId) throw new Error('An active community membership is required.')
+      const result = await supabase.rpc('member_update_product_visuals', {
+        p_community_id: communityId, p_product_id: productId, p_icon_key: icon ?? null, p_labels: labels,
+      })
+      if (result.error) throw readableError(result.error)
+      await refresh(true)
+      return
+    }
+    if (!state.products.some((product) => product.id === productId)) throw new Error('Produkt nicht gefunden.')
+    update((current) => ({
+      ...current,
+      products: current.products.map((product) => product.id === productId ? { ...product, icon, labels } : product),
+    }))
+  }, [communityId, refresh, state.products, update])
 
   const submitProposal = useCallback<InventoryActions['submitProposal']>(async (draft, quantity) => {
     if (!isDemo) {
@@ -602,8 +624,8 @@ export function InventoryProvider({ children }: PropsWithChildren) {
 
   const value = useMemo(() => ({
     state, isDemo, loading, error, userId, communityId, membershipRole, categories, startGuest, signInAdmin,
-    redeemInvitation, signOut, refresh, consume, consumeSealedPackages, openPackage, discardPackage, receive, addRequest, vote, addProduct, submitProposal, finalizeStocktake,
-  }), [state, loading, error, userId, communityId, membershipRole, categories, startGuest, signInAdmin, redeemInvitation, signOut, refresh, consume, consumeSealedPackages, openPackage, discardPackage, receive, addRequest, vote, addProduct, submitProposal, finalizeStocktake])
+    redeemInvitation, signOut, refresh, consume, consumeSealedPackages, openPackage, discardPackage, receive, addRequest, vote, addProduct, updateProductVisuals, submitProposal, finalizeStocktake,
+  }), [state, loading, error, userId, communityId, membershipRole, categories, startGuest, signInAdmin, redeemInvitation, signOut, refresh, consume, consumeSealedPackages, openPackage, discardPackage, receive, addRequest, vote, addProduct, updateProductVisuals, submitProposal, finalizeStocktake])
 
   return <InventoryContext.Provider value={value}>{children}</InventoryContext.Provider>
 }

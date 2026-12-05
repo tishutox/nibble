@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { InventoryState, Movement, OpenPackage, Product } from '../domain/inventory'
+import type { ProductIcon, ProductLabel } from '../domain/productVisuals'
 
 export interface InventoryActions {
   state: InventoryState
@@ -23,6 +24,7 @@ export interface InventoryActions {
   addRequest: (name: string) => Promise<void>
   vote: (requestId: string, direction: 1 | -1) => Promise<void>
   addProduct: (product: Omit<Product, 'id' | 'sealed' | 'active'>, quantity: number, contributorName?: string) => Promise<void>
+  updateProductVisuals: (productId: string, icon: ProductIcon | undefined, labels: ProductLabel[]) => Promise<void>
   submitProposal: (product: Omit<Product, 'id' | 'sealed' | 'active'>, quantity: number) => Promise<void>
   finalizeStocktake: (counts: Record<string, number>) => Promise<void>
 }

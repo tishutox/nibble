@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
-  Activity, AlertCircle, ArrowDownToLine, ArrowLeft, ArrowRight, BarChart3, Boxes, Check,
-  ChevronDown, CircleHelp, ClipboardList, Coffee, Cookie, DoorOpen, Download,
-  ExternalLink, FileClock, LayoutDashboard, LogOut, Menu, Minus, Package,
-  PackageCheck, Plus, Search, Settings, Shield, Sparkles, Star, Sun, Trash2,
-  ThumbsDown, ThumbsUp, TrendingDown, TrendingUp, Users, Wifi, WifiOff, X,
+  AlertCircle, ArrowDownToLine, ArrowLeft, ArrowRight, BarChart3, Check,
+  ChevronDown, CircleHelp, ClipboardList, Coffee, DoorOpen, Download,
+  ExternalLink, FileClock, LayoutDashboard, LogOut, Menu, Minus,
+  Plus, Search, Shield, Star, Sun, Trash2,
+  TrendingDown, TrendingUp, Users, WifiOff, X,
 } from 'lucide-react'
 import {
   Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -16,13 +16,23 @@ import {
 import { useInventory } from '../data/store'
 import { detectLowStock, formatDateTime, formatQuantity, getInventorySnapshot, type Product } from '../domain/inventory'
 import { productNameSchema } from '../domain/validation'
+import type { ProductIcon, ProductLabel } from '../domain/productVisuals'
 import { TurnstileChallenge } from './TurnstileChallenge'
+import { ProductLabels, SvgIcon, VisualFields } from './ProductVisuals'
+
+const Package = ({ size }: { size?: number }) => <SvgIcon name="package" size={size} />
+const PackageCheck = ({ size }: { size?: number }) => <SvgIcon name="package-check" size={size} />
+const Cookie = ({ size }: { size?: number }) => <SvgIcon name="cookie" size={size} />
+const Boxes = ({ size }: { size?: number }) => <SvgIcon name="boxes" size={size} />
+const Settings = ({ size }: { size?: number }) => <SvgIcon name="settings" size={size} />
+const Sparkles = ({ size }: { size?: number }) => <SvgIcon name="sparkles" size={size} />
+const Wifi = ({ size }: { size?: number }) => <SvgIcon name="wifi" size={size} />
 
 const selfLinks = [
-  { to: '/snacks', labelKey: 'snacks', icon: Cookie },
-  { to: '/restock', labelKey: 'restock', icon: PackageCheck },
-  { to: '/activity', labelKey: 'activity', icon: Activity },
-  { to: '/wishes', labelKey: 'wishes', icon: Sparkles },
+  { to: '/snacks', labelKey: 'snacks', icon: 'cookie' },
+  { to: '/restock', labelKey: 'restock', icon: 'package-check' },
+  { to: '/activity', labelKey: 'activity', icon: 'package-arrow-bend-up-left' },
+  { to: '/wishes', labelKey: 'wishes', icon: 'sparkles' },
 ]
 const adminLinks = [
   { to: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -40,7 +50,7 @@ const categories = ['Alle', 'Geöffnet', 'Süßigkeiten', 'Salzige Snacks', 'Get
 
 function Logo({ small = false }: { small?: boolean }) {
   return <Link to="/snacks" className={`brand ${small ? 'brand-small' : ''}`} aria-label="nibble[] home">
-    <span className="brand-mark"><Package size={small ? 18 : 21} strokeWidth={2.2} /></span>
+    <span className="brand-mark"><SvgIcon name="package" size={small ? 18 : 21} /></span>
     <span>nibble<span className="brand-light">[]</span></span>
   </Link>
 }
@@ -76,13 +86,13 @@ function SelfLayout({ children }: { children: ReactNode }) {
       <div className="header-right">
         {isDemo && <span className="demo-pill">{t('demo')}</span>}
         <NetworkStatus />
-        <Link className="icon-button" to="/settings" aria-label={t('settings')}><Settings size={19} /></Link>
+        <Link className="icon-button" to="/settings" aria-label={t('settings')}><SvgIcon name="settings" size={19} /></Link>
       </div>
     </header>
     <main className="self-main">{children}</main>
     <nav className="bottom-nav" aria-label="Primary navigation">
-      {selfLinks.map(({ to, labelKey, icon: Icon }) => <NavLink key={to} to={to} className={({ isActive }) => `bottom-link ${isActive ? 'active' : ''}`}>
-        <Icon size={20} /><span>{t(labelKey)}</span>
+      {selfLinks.map(({ to, labelKey, icon }) => <NavLink key={to} to={to} className={({ isActive }) => `bottom-link ${isActive ? 'active' : ''}`}>
+        <SvgIcon name={icon} size={20} /><span>{t(labelKey)}</span>
       </NavLink>)}
     </nav>
   </div>
@@ -129,7 +139,7 @@ function PageTitle({ eyebrow, title, description, action }: { eyebrow?: string; 
 
 function ProductGlyph({ product, large = false }: { product: Product; large?: boolean }) {
   const icon = product.category === 'Getränke' ? '🥤' : product.category.includes('Salzige') ? '🥨' : '🍪'
-  return <div className={`product-visual ${large ? 'visual-large' : ''}`} aria-hidden="true"><span>{icon}</span><small>{product.brand}</small></div>
+  return <div className={`product-visual ${large ? 'visual-large' : ''}`} aria-hidden="true">{product.icon ? <SvgIcon name={product.icon} size={large ? 72 : 28} /> : <span>{icon}</span>}<small>{product.brand}</small></div>
 }
 
 function ProductCard({ product, onSelect }: { product: Product; onSelect: () => void }) {
@@ -142,6 +152,7 @@ function ProductCard({ product, onSelect }: { product: Product; onSelect: () => 
       <span className={`status-dot ${low ? 'status-warning' : ''}`} title={low ? 'Low stock' : 'In stock'} />
       <h3>{product.name}</h3>
       <p className="product-subtitle">{product.brand || product.category}</p>
+      <ProductLabels labels={product.labels} />
       <div className="product-stock-lines">
         {snapshot.opened.length > 0 && <span><i className="mini-dot purple" />{snapshot.opened.length} open · {formatQuantity(snapshot.recommended?.remaining ?? 0, product.unit)} left</span>}
         <span><i className="mini-dot" />{snapshot.sealed} sealed {snapshot.sealed === 1 ? 'package' : 'packages'}</span>
@@ -185,8 +196,9 @@ function SnackHome() {
       {categories.map((item) => <button key={item} role="tab" aria-selected={category === item} className={`category-chip ${category === item ? 'selected' : ''}`} onClick={() => setCategory(item)}>{item}</button>)}
     </div>
     <div className="section-heading"><div><h2>Dein Snack-Regal</h2><p>{filtered.length} Produkte im Community-Kühlschrank</p></div><Link to="/restock" className="text-link">Etwas mitbringen <ArrowRight size={15} /></Link></div>
+    <p className="small-hint">Labels sind ungeprüfte Community-Angaben. Fehlende Labels sind keine Entwarnung – bitte Verpackung prüfen.</p>
     {filtered.length ? <div className="product-grid">{filtered.map((product) => <ProductCard key={product.id} product={product} onSelect={() => setSelected(product)} />)}</div> : <EmptyState title="Nichts gefunden" text="Passe Suche oder Kategorie an." />}
-    {selected && <ConsumeDialog product={selected} onClose={() => setSelected(null)} onSuccess={(message) => { setSelected(null); setToast(message); window.setTimeout(() => setToast(''), 3500) }} />}
+    {selected && <ConsumeDialog product={state.products.find((product) => product.id === selected.id) ?? selected} onClose={() => setSelected(null)} onSuccess={(message) => { setSelected(null); setToast(message); window.setTimeout(() => setToast(''), 3500) }} />}
     {toast && <div className="toast"><Check size={18} />{toast}</div>}
   </>
 }
@@ -205,6 +217,7 @@ function ConsumeDialog({ product, onClose, onSuccess }: { product: Product; onCl
   const [wholePackageBusy, setWholePackageBusy] = useState(false)
   const [openBusy, setOpenBusy] = useState(false)
   const [discardOpen, setDiscardOpen] = useState(false)
+  const [editingVisuals, setEditingVisuals] = useState(false)
   const packageAvailable = inventory.opened.find((item) => item.id === packageId)
 
   async function submit() {
@@ -248,6 +261,10 @@ function ConsumeDialog({ product, onClose, onSuccess }: { product: Product; onCl
       <ProductGlyph product={product} large />
       <div className="modal-eyebrow">{product.category} · {product.brand}</div>
       <h2 id="consume-title">{product.name}</h2>
+      <ProductLabels labels={product.labels} />
+      <p className="small-hint">Labels sind ungeprüfte Community-Angaben; fehlende Labels sind keine Entwarnung. Bitte Verpackung prüfen.</p>
+      {!editingVisuals ? <button className="text-link visual-edit-toggle" type="button" onClick={() => setEditingVisuals(true)}>Icon und Labels bearbeiten</button>
+        : <EditProductVisuals product={product} onDone={() => setEditingVisuals(false)} />}
       {product.allergens && <p className="allergen-note"><AlertCircle size={15} /> Contains: {product.allergens}</p>}
       {(batches.some((batch) => batch.contributorName) || inventory.opened.some((item) => item.contributorName)) &&
         <div className="info-box"><div><b>Mitgebracht von</b>
@@ -286,6 +303,27 @@ function ConsumeDialog({ product, onClose, onSuccess }: { product: Product; onCl
   </div>
 }
 
+function EditProductVisuals({ product, onDone }: { product: Product; onDone: () => void }) {
+  const { updateProductVisuals, isDemo } = useInventory()
+  const online = useOnlineStatus()
+  const [icon, setIcon] = useState(product.icon)
+  const [labels, setLabels] = useState<ProductLabel[]>(product.labels ?? [])
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  async function save(event: FormEvent) {
+    event.preventDefault(); setSaving(true); setError('')
+    try { await updateProductVisuals(product.id, icon, labels); onDone() }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Labels konnten nicht gespeichert werden.') }
+    finally { setSaving(false) }
+  }
+  return <form className="visual-editor" onSubmit={(event) => void save(event)}>
+    <VisualFields icon={icon} labels={labels} onIconChange={setIcon} onLabelsChange={setLabels} />
+    {error && <div className="inline-error" role="alert">{error}</div>}
+    {!isDemo && !online && <div className="inline-error" role="status">Offline – Änderungen sind nicht möglich.</div>}
+    <div className="visual-editor-actions"><button type="button" className="button button-quiet" onClick={onDone} disabled={saving}>Abbrechen</button><button type="submit" className="button button-primary" disabled={saving || (!isDemo && !online)}>{saving ? 'Speichern…' : 'Labels speichern'}</button></div>
+  </form>
+}
+
 function NumberStepper({ value, onChange, min, max }: { value: number; onChange: (value: number) => void; min: number; max: number }) {
   return <div className="number-stepper"><button type="button" className="icon-button" disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))} aria-label="Decrease"><Minus size={17} /></button><input type="number" min={min} max={max} value={value} onChange={(event) => onChange(Number(event.target.value))} /><button type="button" className="icon-button" disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} aria-label="Increase"><Plus size={17} /></button></div>
 }
@@ -306,6 +344,8 @@ function RestockPage() {
   const [capacity, setCapacity] = useState(15)
   const [receiveCapacity, setReceiveCapacity] = useState(state.products[0]?.packageCapacity ?? 1)
   const [category, setCategory] = useState(availableCategories[0] ?? '')
+  const [icon, setIcon] = useState<ProductIcon>()
+  const [labels, setLabels] = useState<ProductLabel[]>([])
   const selectedProduct = state.products.find((product) => product.id === productId)
   const proposalForm = useForm<{ name: string }>({ resolver: zodResolver(productNameSchema) })
 
@@ -320,9 +360,10 @@ function RestockPage() {
     const unit = tracking === 'WHOLE_UNIT' ? 'unit' : tracking === 'PIECE_BASED' ? 'pieces' : tracking === 'WEIGHT_BASED' ? 'g' : 'percent'
     const packageCapacity = tracking === 'WHOLE_UNIT' ? 1 : tracking === 'PERCENTAGE_BASED' ? 100 : capacity
     try {
-      await addProduct({ name: values.name, brand: '', category, trackingMethod: tracking, packageCapacity, unit, minimum: 1 }, quantity, contributorName)
+      await addProduct({ name: values.name, brand: '', category, trackingMethod: tracking, packageCapacity, unit, minimum: 1, icon, labels }, quantity, contributorName)
       setMessage(`${values.name} wurde hinzugefügt und ist sofort verfügbar.`)
       setContributorName('')
+      setIcon(undefined); setLabels([])
       proposalForm.reset()
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Produkt konnte nicht hinzugefügt werden.') }
     finally { setSaving(false) }
@@ -349,6 +390,7 @@ function RestockPage() {
         <label className="field-label">Produktname<input {...proposalForm.register('name')} placeholder="z. B. Salzbrezeln" aria-invalid={Boolean(proposalForm.formState.errors.name)} /></label>
         {proposalForm.formState.errors.name && <div className="inline-error" role="alert">{proposalForm.formState.errors.name.message}</div>}
         <label className="field-label">Kategorie<select required value={category} onChange={(event) => setCategory(event.target.value)}><option value="" disabled>Kategorie wählen</option>{availableCategories.map((item) => <option key={item}>{item}</option>)}</select></label>
+        <VisualFields icon={icon} labels={labels} onIconChange={setIcon} onLabelsChange={setLabels} />
         <label className="field-label">Tracking-Methode<select value={tracking} onChange={(event) => { const next = event.target.value as Product['trackingMethod']; setTracking(next); setCapacity(next === 'WEIGHT_BASED' ? 200 : 15) }}><option value="PIECE_BASED">Stückbasiert</option><option value="PERCENTAGE_BASED">Prozentbasiert</option><option value="WEIGHT_BASED">Gewichtsbasiert</option><option value="WHOLE_UNIT">Einzelartikel</option></select></label>
         {(tracking === 'PIECE_BASED' || tracking === 'WEIGHT_BASED') && <label className="field-label">Packungsinhalt in {tracking === 'PIECE_BASED' ? 'Stück' : 'Gramm'}<input type="number" min={1} step={tracking === 'PIECE_BASED' ? 1 : 0.1} required value={capacity} onChange={(event) => setCapacity(Number(event.target.value))} /></label>}
         <label className="field-label">Mitgebrachte Packungen<NumberStepper value={quantity} onChange={setQuantity} min={1} max={99} /></label>
@@ -414,8 +456,8 @@ function WishesPage() {
     <div className="wish-list">{[...state.requests].sort((a, b) => sort === 'POPULAR' ? (b.votes - (b.downvotes ?? 0)) - (a.votes - (a.downvotes ?? 0)) : b.createdAt.localeCompare(a.createdAt)).map((request, index) => <article className="wish-card" key={request.id}>
       <span className="wish-rank">{String(index + 1).padStart(2, '0')}</span><span className="wish-star"><Star size={18} /></span>
       <div className="wish-info"><b>{request.name}</b><span>{request.status === 'PLANNED' ? 'Geplant' : 'Wunsch aus der Community'} · {new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(new Date(request.createdAt))}</span></div>
-      <div className="wish-votes"><button className="vote-button" aria-label={`${request.name}: Daumen hoch`} aria-pressed={request.myVote === 1} disabled={voting !== null || request.status !== 'OPEN' || (!isDemo && !online)} onClick={() => void castVote(request.id, 1)}><ThumbsUp size={15} /> {request.votes}</button>
-      <button className="vote-button" aria-label={`${request.name}: Daumen runter`} aria-pressed={request.myVote === -1} disabled={voting !== null || request.status !== 'OPEN' || (!isDemo && !online)} onClick={() => void castVote(request.id, -1)}><ThumbsDown size={15} /> {request.downvotes ?? 0}</button></div>
+      <div className="wish-votes"><button className="vote-button" aria-label={`${request.name}: Daumen hoch`} aria-pressed={request.myVote === 1} disabled={voting !== null || request.status !== 'OPEN' || (!isDemo && !online)} onClick={() => void castVote(request.id, 1)}><SvgIcon name="thumbs-up" size={15} /> {request.votes}</button>
+      <button className="vote-button" aria-label={`${request.name}: Daumen runter`} aria-pressed={request.myVote === -1} disabled={voting !== null || request.status !== 'OPEN' || (!isDemo && !online)} onClick={() => void castVote(request.id, -1)}><SvgIcon name="thumbs-down" size={15} /> {request.downvotes ?? 0}</button></div>
     </article>)}</div>
   </>
 }
@@ -519,12 +561,14 @@ function AdminProductsPage() {
   const [category, setCategory] = useState(availableCategories[0] ?? '')
   const [quantity, setQuantity] = useState(1)
   const [tracking, setTracking] = useState<Product['trackingMethod']>('PIECE_BASED')
+  const [icon, setIcon] = useState<ProductIcon>()
+  const [labels, setLabels] = useState<ProductLabel[]>([])
   const [error, setError] = useState('')
   async function submit(event: FormEvent) {
     event.preventDefault(); setError('')
     const unit = tracking === 'WHOLE_UNIT' ? 'unit' : tracking === 'WEIGHT_BASED' ? 'g' : tracking === 'PERCENTAGE_BASED' ? 'percent' : 'pieces'
     const capacity = tracking === 'WEIGHT_BASED' ? 200 : tracking === 'PIECE_BASED' ? 10 : tracking === 'PERCENTAGE_BASED' ? 100 : 1
-    try { await addProduct({ name, brand: '', category, trackingMethod: tracking, packageCapacity: capacity, unit, minimum: 1 }, quantity); setName(''); setShowForm(false) }
+    try { await addProduct({ name, brand: '', category, trackingMethod: tracking, packageCapacity: capacity, unit, minimum: 1, icon, labels }, quantity); setName(''); setIcon(undefined); setLabels([]); setShowForm(false) }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not create product.') }
   }
   function exportProducts() {
@@ -538,7 +582,7 @@ function AdminProductsPage() {
   const products = state.products.filter((item) => `${item.name} ${item.brand}`.toLowerCase().includes(filter.toLowerCase()))
   return <>
     <PageTitle eyebrow="INVENTORY MASTER DATA" title="Products" description={`${state.products.length} products in your catalog.`} action={<button className="button button-primary" onClick={() => setShowForm((value) => !value)}><Plus size={17} />New product</button>} />
-    {showForm && <form className="inline-form" onSubmit={submit}><label className="field-label">Product name<input required value={name} onChange={(event) => setName(event.target.value)} /></label><label className="field-label">Category<select required value={category} onChange={(event) => setCategory(event.target.value)}><option value="" disabled>Choose a category</option>{availableCategories.map((item) => <option key={item}>{item}</option>)}</select></label><label className="field-label">Tracking method<select value={tracking} onChange={(event) => setTracking(event.target.value as Product['trackingMethod'])}><option value="PIECE_BASED">Piece based</option><option value="PERCENTAGE_BASED">Percentage based</option><option value="WEIGHT_BASED">Weight based</option><option value="WHOLE_UNIT">Whole unit</option></select></label><label className="field-label">Initial packages<NumberStepper value={quantity} onChange={setQuantity} min={1} max={100} /></label><button className="button button-primary">Create product</button>{error && <span className="inline-error">{error}</span>}</form>}
+    {showForm && <form className="inline-form" onSubmit={submit}><label className="field-label">Product name<input required value={name} onChange={(event) => setName(event.target.value)} /></label><label className="field-label">Category<select required value={category} onChange={(event) => setCategory(event.target.value)}><option value="" disabled>Choose a category</option>{availableCategories.map((item) => <option key={item}>{item}</option>)}</select></label><label className="field-label">Tracking method<select value={tracking} onChange={(event) => setTracking(event.target.value as Product['trackingMethod'])}><option value="PIECE_BASED">Piece based</option><option value="PERCENTAGE_BASED">Percentage based</option><option value="WEIGHT_BASED">Weight based</option><option value="WHOLE_UNIT">Whole unit</option></select></label><label className="field-label">Initial packages<NumberStepper value={quantity} onChange={setQuantity} min={1} max={100} /></label><VisualFields icon={icon} labels={labels} onIconChange={setIcon} onLabelsChange={setLabels} /><button className="button button-primary">Create product</button>{error && <span className="inline-error">{error}</span>}</form>}
     <div className="admin-toolbar"><label className="search-field"><Search size={17} /><input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Search products…" /></label><button className="button button-quiet" onClick={exportProducts}><Download size={16} />Export CSV</button></div>
     <InventoryTableProducts products={products} />
   </>
@@ -721,7 +765,7 @@ function ProductRoute() {
   const navigate = useNavigate()
   const [consumeOpen, setConsumeOpen] = useState(false)
   if (!product) return <EmptyState title="Product not found" text="This product may have been archived." />
-  return <div><button className="text-link back-link" onClick={() => navigate(-1)}><ArrowLeft size={15} />Back to snacks</button><div className="product-detail"><ProductGlyph product={product} large /><h1>{product.name}</h1><p>{product.description ?? product.brand}</p><p>{product.allergens ? `Allergens: ${product.allergens}` : 'Allergen information has not been provided.'}</p><button className="button button-primary" onClick={() => setConsumeOpen(true)}>Take some</button></div>{consumeOpen && <ConsumeDialog product={product} onClose={() => setConsumeOpen(false)} onSuccess={() => setConsumeOpen(false)} />}</div>
+  return <div><button className="text-link back-link" onClick={() => navigate(-1)}><ArrowLeft size={15} />Back to snacks</button><div className="product-detail"><ProductGlyph product={product} large /><h1>{product.name}</h1><p>{product.description ?? product.brand}</p><ProductLabels labels={product.labels} /><p className="small-hint">Labels sind ungeprüfte Community-Angaben; fehlende Labels sind keine Entwarnung. Bitte Verpackung prüfen.</p><p>{product.allergens ? `Allergens: ${product.allergens}` : 'Allergen information has not been provided.'}</p><button className="button button-primary" onClick={() => setConsumeOpen(true)}>Take some</button></div>{consumeOpen && <ConsumeDialog product={product} onClose={() => setConsumeOpen(false)} onSuccess={() => setConsumeOpen(false)} />}</div>
 }
 
 function EmptyState({ title, text }: { title: string; text: string }) {

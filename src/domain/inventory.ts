@@ -1,5 +1,6 @@
 import { format } from 'date-fns'
 import { de, enUS } from 'date-fns/locale'
+import type { ProductIcon, ProductLabel } from './productVisuals'
 
 export type TrackingMethod = 'WHOLE_UNIT' | 'PIECE_BASED' | 'PERCENTAGE_BASED' | 'WEIGHT_BASED'
 export type PackageStatus = 'OPENED' | 'CONSUMED' | 'DISCARDED'
@@ -36,6 +37,8 @@ export interface Product {
   active: boolean
   description?: string
   allergens?: string
+  icon?: ProductIcon
+  labels?: ProductLabel[]
 }
 
 export interface OpenPackage {

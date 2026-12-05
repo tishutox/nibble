@@ -6,6 +6,8 @@ The member inventory migration enables immediate product creation for active mem
 
 The contributor-name migration adds an explicitly public, optional batch name. Only names entered through the new forms are exposed to community members; older contribution records are not made public. The name describes who brought the batch, not ownership.
 
+The product-visuals migration adds an optional icon key and a list of predefined labels to products. Existing products start without labels or an icon. Active community members can update them, and creation stores them atomically with initial stock and any contributor name. Apply this migration before deploying the matching frontend. Labels are unverified member-provided data, not a guarantee about ingredients.
+
 ## Important invariants
 
 - Sealed stock is the sum of `stock_batches.remaining_sealed_quantity`; there is no duplicate editable stock counter.

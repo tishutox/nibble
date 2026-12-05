@@ -54,6 +54,7 @@ button { color: inherit; }
 a { color: inherit; text-decoration: none; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 ::selection { color: var(--primary-foreground); background: var(--primary); }
+.asset-icon { display: inline-block; flex: 0 0 auto; background-color: currentColor; mask-position: center; mask-repeat: no-repeat; mask-size: contain; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat; -webkit-mask-size: contain; }
 
 .app-shell { min-height: 100vh; }
 .self-shell { max-width: 1440px; margin: auto; padding: 0 54px 60px; }
@@ -63,7 +64,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .brand-light { color: var(--muted); font-weight: 600; }
 .header-right { display: flex; align-items: center; gap: 17px; }
 .network { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
-.network.is-online svg { color: var(--success); }
+.network.is-online svg, .network.is-online .asset-icon { color: var(--success); }
 .network.is-offline { color: var(--warning); }
 .demo-pill { padding: 6px 9px; border: 1px solid rgb(239 189 118 / 23%); border-radius: 7px; color: var(--warning); background: rgb(239 189 118 / 7%); font-size: 9px; font-weight: 800; letter-spacing: .8px; }
 .icon-button { min-width: 38px; min-height: 38px; display: inline-grid; place-items: center; border: 0; border-radius: 10px; color: var(--muted); background: transparent; cursor: pointer; transition: background .16s ease, color .16s ease; }
@@ -76,7 +77,7 @@ h1, h2, h3, p { margin-top: 0; }
 .welcome-row p, .page-title p { margin: 9px 0 0; color: var(--muted); font-size: 14px; }
 .wave { color: var(--warning); font-size: 24px; vertical-align: 3px; }
 .welcome-note { display: flex; align-items: center; gap: 8px; padding: 10px 13px; border: 1px solid var(--border); border-radius: 11px; color: var(--muted); background: var(--surface); font-size: 12px; }
-.welcome-note svg { color: var(--primary); }
+.welcome-note svg, .welcome-note .asset-icon { color: var(--primary); }
 .open-summary { display: flex; align-items: center; gap: 13px; padding: 14px 17px; border: 1px solid rgb(180 161 255 / 17%); border-radius: 13px; background: linear-gradient(98deg, rgb(180 161 255 / 9%), rgb(180 161 255 / 3%) 70%); }
 .open-summary-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; color: var(--primary); background: rgb(180 161 255 / 12%); }
 .open-summary > div:nth-child(2) { display: grid; gap: 3px; }
@@ -110,6 +111,22 @@ kbd { padding: 2px 6px; border: 1px solid var(--border); border-radius: 5px; col
 .status-dot.status-warning { background: var(--warning); }
 .product-card h3 { margin: 13px 0 3px; overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .product-subtitle { margin: 0; color: var(--muted); font-size: 10px; }
+.product-labels { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+.product-label { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 10px; }
+.visual-fields { width: 100%; }
+.icon-select { display: flex; align-items: center; gap: 10px; color: var(--primary); }
+.icon-auto { width: 30px; color: var(--muted); font-size: 10px; }
+.icon-select select { flex: 1; }
+.label-choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 15px 0 8px; padding: 0; border: 0; }
+.label-choices legend { margin-bottom: 8px; font-size: 12px; font-weight: 600; }
+.label-choice { display: inline-flex; min-height: 36px; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-size: 12px; }
+.label-choice:has(input:checked) { border-color: var(--primary); color: var(--primary); }
+.label-choice input { accent-color: var(--primary); }
+.visual-editor { margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.visual-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.visual-edit-toggle { padding: 0; border: 0; background: transparent; }
+.inline-form .visual-fields { flex: 1 1 100%; }
+.inline-form .label-choice input { width: auto; min-height: 0; padding: 0; }
 .product-stock-lines { display: grid; gap: 6px; margin-top: 13px; color: var(--muted); font-size: 10px; }
 .product-stock-lines span { display: flex; align-items: center; gap: 7px; }
 .mini-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
