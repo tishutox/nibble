@@ -598,7 +598,7 @@ function ProposalsPage() {
 
 function AdminLoginPage() {
   const navigate = useNavigate()
-  const { signInAdmin, isDemo } = useInventory()
+  const { signInAdmin, isDemo, error: connectionError, userId } = useInventory()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -625,7 +625,7 @@ function AdminLoginPage() {
     {!isDemo && (captchaSiteKey
       ? <TurnstileChallenge key={captchaRetry} siteKey={captchaSiteKey} onTokenChange={setCaptchaToken} />
       : <div className="info-box" role="status">Administrator sign-in is disabled until a Turnstile site key is configured.</div>)}
-    {error && <div className="inline-error" role="alert">{error}</div>}
+    {(error || (connectionError && !userId)) && <div className="inline-error" role="alert">{error || connectionError}</div>}
     <button className="button button-primary button-wide" disabled={busy || (!isDemo && (!captchaSiteKey || !captchaToken))}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={16} /></button>
   </form><Link className="text-link back-link" to="/snacks"><ArrowLeft size={15} />Back to snacks</Link></div></div>
 }
@@ -702,8 +702,8 @@ export function App() {
       : selected
   }, [])
   if (!isDemo && (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)) return <ConfigurationPage />
-  if (!isDemo && loading) return <div className="config-screen"><div className="config-card"><Logo /><p>Connecting to community inventory…</p></div></div>
-  if (!isDemo && error && !userId) return <div className="config-screen"><div className="config-card"><Logo /><span className="eyebrow">CONNECTION ISSUE</span><h1>Could not reach Supabase</h1><p>{error}</p><button className="button button-quiet" onClick={() => window.location.reload()}>Retry</button></div></div>
+  if (!isDemo && loading && location.pathname !== '/admin/login') return <div className="config-screen"><div className="config-card"><Logo /><p>Connecting to community inventory…</p></div></div>
+  if (!isDemo && error && !userId && location.pathname !== '/admin/login') return <div className="config-screen"><div className="config-card"><Logo /><span className="eyebrow">CONNECTION ISSUE</span><h1>Could not reach Supabase</h1><p>{error}</p><button className="button button-quiet" onClick={() => window.location.reload()}>Retry</button></div></div>
   if (!isDemo && !userId && location.pathname !== '/admin/login') return <ProductionWelcome />
   if (!isDemo && userId && !communityId && location.pathname !== '/admin/login') return <InvitationGate />
   if (!isDemo && location.pathname.startsWith('/admin/') && location.pathname !== '/admin/login' && membershipRole !== 'ADMIN') return <Navigate to="/snacks" replace />
