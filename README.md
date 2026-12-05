@@ -71,7 +71,7 @@ npm ci
 npm run dev
 ```
 
-The checked-in `.env.development` explicitly enables the isolated demo data for local previews. Demo changes are stored under the `voidventory:demo:v1` localStorage key; use Settings → reset to restore the seeded state.
+The local `.env.development` explicitly enables the isolated demo data for previews. End-to-end tests configure demo mode independently of local environment files. Demo changes are stored under the `voidventory:demo:v1` localStorage key; use Settings → reset to restore the seeded state.
 
 For production-mode local development:
 
@@ -133,7 +133,7 @@ The CI workflow runs on pull requests. The deploy workflow validates pushes to t
 
 1. In repository Settings → Pages, select **GitHub Actions** as the source.
 2. Add repository Actions variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the production project.
-3. The workflow sets `VITE_APP_BASE_PATH` to the project subdirectory. For a custom domain or root host, change it to `/` and configure the domain in GitHub Pages.
+3. The workflow sets `VITE_APP_BASE_PATH` to the project subdirectory. For a custom domain or root host, change it to `/` and configure the domain in GitHub Pages. It publishes the isolated demo when either Supabase repository variable is missing; configure both `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to deploy the connected production app.
 4. Verify the deployed `/#/` route, `/#/admin/login`, manifest and service-worker scope.
 
 Do not configure the service-role key as a repository variable or secret for this frontend. Database migrations are applied separately and are never run by the deployment workflow.
