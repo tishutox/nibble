@@ -19,6 +19,7 @@ export interface SealedBatch {
   quantity: number
   capacity: number
   bestBefore?: string
+  contributorName?: string
 }
 
 export interface Product {
@@ -47,6 +48,7 @@ export interface OpenPackage {
   openedAt: string
   expires?: string
   version?: number
+  contributorName?: string
 }
 
 export interface Movement {
@@ -58,6 +60,7 @@ export interface Movement {
   packageCode?: string
   createdAt: string
   note?: string
+  contributorName?: string
 }
 
 export interface SnackRequest {

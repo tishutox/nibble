@@ -249,6 +249,11 @@ function ConsumeDialog({ product, onClose, onSuccess }: { product: Product; onCl
       <div className="modal-eyebrow">{product.category} · {product.brand}</div>
       <h2 id="consume-title">{product.name}</h2>
       {product.allergens && <p className="allergen-note"><AlertCircle size={15} /> Contains: {product.allergens}</p>}
+      {(batches.some((batch) => batch.contributorName) || inventory.opened.some((item) => item.contributorName)) &&
+        <div className="info-box"><div><b>Mitgebracht von</b>
+          {batches.filter((batch) => batch.contributorName).map((batch) => <div key={batch.id}>{batch.contributorName}: {batch.quantity} × {formatQuantity(batch.capacity, product.unit)} (geschlossen)</div>)}
+          {inventory.opened.filter((item) => item.contributorName).map((item) => <div key={item.id}>{item.contributorName}: {item.code} (geöffnet)</div>)}
+        </div></div>}
       {product.trackingMethod !== 'WHOLE_UNIT' && inventory.opened.length > 0 && <label className="field-label">Choose an opened package
         <select value={packageId} onChange={(event) => { setPackageId(event.target.value); setAmount(percentage ? Math.max(0, (inventory.opened.find((item) => item.id === event.target.value)?.remaining ?? 1) - 25) : 1) }}>
           {inventory.opened.map((item) => <option key={item.id} value={item.id}>{item.code} · {formatQuantity(item.remaining, product.unit)} remaining</option>)}
@@ -296,6 +301,7 @@ function RestockPage() {
   const [saving, setSaving] = useState(false)
   const [bestBefore, setBestBefore] = useState('')
   const [contributionNote, setContributionNote] = useState('')
+  const [contributorName, setContributorName] = useState('')
   const [tracking, setTracking] = useState<Product['trackingMethod']>('PIECE_BASED')
   const [capacity, setCapacity] = useState(15)
   const [receiveCapacity, setReceiveCapacity] = useState(state.products[0]?.packageCapacity ?? 1)
@@ -305,7 +311,7 @@ function RestockPage() {
 
   async function submitExisting(event: FormEvent) {
     event.preventDefault(); setError(''); setMessage(''); setSaving(true)
-    try { await receive(productId, quantity, { bestBefore, notes: contributionNote, packageCapacity: receiveCapacity }); setMessage(`Thanks! ${quantity} package${quantity === 1 ? '' : 's'} added to inventory.`) }
+    try { await receive(productId, quantity, { bestBefore, notes: contributionNote, packageCapacity: receiveCapacity, contributorName }); setContributorName(''); setMessage(`Thanks! ${quantity} package${quantity === 1 ? '' : 's'} added to inventory.`) }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not record this contribution.') }
     finally { setSaving(false) }
   }
@@ -314,15 +320,16 @@ function RestockPage() {
     const unit = tracking === 'WHOLE_UNIT' ? 'unit' : tracking === 'PIECE_BASED' ? 'pieces' : tracking === 'WEIGHT_BASED' ? 'g' : 'percent'
     const packageCapacity = tracking === 'WHOLE_UNIT' ? 1 : tracking === 'PERCENTAGE_BASED' ? 100 : capacity
     try {
-      await addProduct({ name: values.name, brand: '', category, trackingMethod: tracking, packageCapacity, unit, minimum: 1 }, quantity)
+      await addProduct({ name: values.name, brand: '', category, trackingMethod: tracking, packageCapacity, unit, minimum: 1 }, quantity, contributorName)
       setMessage(`${values.name} wurde hinzugefügt und ist sofort verfügbar.`)
+      setContributorName('')
       proposalForm.reset()
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Produkt konnte nicht hinzugefügt werden.') }
     finally { setSaving(false) }
   }
   return <>
     <PageTitle eyebrow="COMMUNITY CONTRIBUTIONS" title="Vorräte auffüllen" description="Danke, dass du etwas mitbringst! Beiträge sind freiwillig." />
-    <div className="restock-tabs"><button className={mode === 'existing' ? 'selected' : ''} onClick={() => { setMode('existing'); setError(''); setMessage('') }}><PackageCheck size={17} />Vorhandenes Produkt</button><button className={mode === 'new' ? 'selected' : ''} onClick={() => { setMode('new'); setError(''); setMessage('') }}><Sparkles size={17} />Neues Produkt hinzufügen</button></div>
+    <div className="restock-tabs"><button className={mode === 'existing' ? 'selected' : ''} onClick={() => { if (mode !== 'existing') setContributorName(''); setMode('existing'); setError(''); setMessage('') }}><PackageCheck size={17} />Vorhandenes Produkt</button><button className={mode === 'new' ? 'selected' : ''} onClick={() => { if (mode !== 'new') setContributorName(''); setMode('new'); setError(''); setMessage('') }}><Sparkles size={17} />Neues Produkt hinzufügen</button></div>
     <div className="form-panel">
       {!isDemo && !online && <div className="inline-error" role="status"><WifiOff size={16} />Offline — Änderungen sind nicht möglich.</div>}
       {mode === 'existing' ? <form onSubmit={submitExisting}>
@@ -331,6 +338,8 @@ function RestockPage() {
         <label className="field-label">Anzahl Packungen<NumberStepper value={quantity} onChange={setQuantity} min={1} max={99} /></label>
         {selectedProduct && (selectedProduct.trackingMethod === 'PIECE_BASED' || selectedProduct.trackingMethod === 'WEIGHT_BASED') && <label className="field-label">Inhalt pro Packung in {selectedProduct.trackingMethod === 'PIECE_BASED' ? 'Stück' : 'Gramm'}<input type="number" min={selectedProduct.trackingMethod === 'PIECE_BASED' ? 1 : 0.001} step={selectedProduct.trackingMethod === 'PIECE_BASED' ? 1 : 0.001} required value={receiveCapacity} onChange={(event) => setReceiveCapacity(Number(event.target.value))} /></label>}
         <label className="field-label">Mindesthaltbar bis <input type="date" value={bestBefore} onChange={(event) => setBestBefore(event.target.value)} /></label>
+        <label className="field-label">Mitgebracht von (optional)<input maxLength={80} value={contributorName} onChange={(event) => setContributorName(event.target.value)} placeholder="Name oder Spitzname" /></label>
+        <p className="small-hint">Der Name ist für alle Community-Mitglieder sichtbar. Leer lassen, um keinen Namen anzuzeigen.</p>
         <label className="field-label">Notiz (optional)<textarea value={contributionNote} onChange={(event) => setContributionNote(event.target.value)} placeholder="Zum Beispiel: steht im oberen Regal" rows={3} /></label>
         {!isDemo && <div className="info-box"><Shield size={17} />You need an active community membership to submit a contribution.</div>}
         {message && <div className="success-box"><Check size={16} />{message}</div>}{error && <div role="alert" className="inline-error">{error}</div>}
@@ -343,6 +352,8 @@ function RestockPage() {
         <label className="field-label">Tracking-Methode<select value={tracking} onChange={(event) => { const next = event.target.value as Product['trackingMethod']; setTracking(next); setCapacity(next === 'WEIGHT_BASED' ? 200 : 15) }}><option value="PIECE_BASED">Stückbasiert</option><option value="PERCENTAGE_BASED">Prozentbasiert</option><option value="WEIGHT_BASED">Gewichtsbasiert</option><option value="WHOLE_UNIT">Einzelartikel</option></select></label>
         {(tracking === 'PIECE_BASED' || tracking === 'WEIGHT_BASED') && <label className="field-label">Packungsinhalt in {tracking === 'PIECE_BASED' ? 'Stück' : 'Gramm'}<input type="number" min={1} step={tracking === 'PIECE_BASED' ? 1 : 0.1} required value={capacity} onChange={(event) => setCapacity(Number(event.target.value))} /></label>}
         <label className="field-label">Mitgebrachte Packungen<NumberStepper value={quantity} onChange={setQuantity} min={1} max={99} /></label>
+        <label className="field-label">Mitgebracht von (optional)<input maxLength={80} value={contributorName} onChange={(event) => setContributorName(event.target.value)} placeholder="Name oder Spitzname" /></label>
+        <p className="small-hint">Der Name ist für alle Community-Mitglieder sichtbar. Leer lassen, um keinen Namen anzuzeigen.</p>
         {!isDemo && <div className="info-box"><Shield size={17} />Eine aktive Community-Mitgliedschaft ist erforderlich.</div>}
         {message && <div className="success-box"><Check size={16} />{message}</div>}{error && <div role="alert" className="inline-error">{error}</div>}
         <button className="button button-primary" type="submit" disabled={saving || (!isDemo && !online)}>Produkt hinzufügen <ArrowRight size={16} /></button>
@@ -366,7 +377,7 @@ function ActivityPage() {
       {movements.map((movement) => {
         const product = state.products.find((item) => item.id === movement.productId)
         const label = movement.type === 'GOODS_RECEIPT' ? 'Wareneingang' : movement.type === 'PACKAGE_OPENED' ? 'Packung geöffnet' : movement.type === 'PARTIAL_CONSUMPTION' || movement.type === 'WHOLE_PACKAGE_CONSUMPTION' ? 'Entnahme' : movement.type === 'PACKAGE_DISCARDED' ? 'Entsorgung' : movement.type === 'STOCKTAKE_ADJUSTMENT' ? 'Inventurkorrektur' : 'Bestandskorrektur'
-        return <tr key={movement.id}><td><div className="table-product"><span className="movement-icon"><ArrowDownToLine size={16} /></span><span><b>{product?.name ?? 'Unknown product'}</b><small>{label}{movement.packageCode ? ` · ${movement.packageCode}` : ''}{movement.note && movement.note !== product?.name ? ` · ${movement.note}` : ''}</small></span></div></td><td>{formatQuantity(movement.quantity, movement.unit)}</td><td>{formatDateTime(movement.createdAt, 'de')}</td></tr>
+        return <tr key={movement.id}><td><div className="table-product"><span className="movement-icon"><ArrowDownToLine size={16} /></span><span><b>{product?.name ?? 'Unknown product'}</b><small>{label}{movement.contributorName ? ` · Mitgebracht von ${movement.contributorName}` : ''}{movement.packageCode ? ` · ${movement.packageCode}` : ''}{movement.note && movement.note !== product?.name ? ` · ${movement.note}` : ''}</small></span></div></td><td>{formatQuantity(movement.quantity, movement.unit)}</td><td>{formatDateTime(movement.createdAt, 'de')}</td></tr>
       })}
     </tbody></table>
       {!movements.length && <EmptyState title="Noch keine Aktivitäten" text="Bewegungen werden hier dokumentiert." />}

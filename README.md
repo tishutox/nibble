@@ -37,6 +37,8 @@ flowchart LR
 
 In demo mode, changes remain in the current browser and are visibly marked. In production, the frontend requires a Supabase URL and publishable key, then requires a Supabase session and an active community membership. A guest must redeem an invitation before inventory is queried. Any active member can create products immediately and record goods receipts. The browser does not receive service-role credentials.
 
+On new products and goods receipts, the optional “Mitgebracht von” field records a name or nickname for that batch. The name is visible to community members in the product dialog; leaving it blank displays no name. Sessions remain pseudonymous. Previously recorded private contribution names are not automatically published.
+
 ### Package lifecycle
 
 ```mermaid

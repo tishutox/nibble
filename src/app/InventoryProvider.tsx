@@ -87,7 +87,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
       supabase.from('categories').select('id,name').eq('community_id', targetCommunityId).eq('is_active', true),
       supabase.from('products').select('id,category_id,sku,name,description,brand,tracking_method,package_capacity,unit_of_measure,minimum_sealed_stock,allergen_information,is_active')
         .eq('community_id', targetCommunityId).eq('is_active', true).order('name'),
-      supabase.from('stock_batches').select('id,product_id,remaining_sealed_quantity,package_capacity_snapshot,best_before_date').eq('community_id', targetCommunityId).order('best_before_date', { nullsFirst: false }).order('received_at'),
+      supabase.from('stock_batches').select('id,product_id,remaining_sealed_quantity,package_capacity_snapshot,best_before_date,public_contributor_name').eq('community_id', targetCommunityId).order('best_before_date', { nullsFirst: false }).order('received_at'),
       supabase.from('opened_packages').select('id,community_id,product_id,source_batch_id,package_code,initial_quantity,remaining_quantity,tracking_method_snapshot,unit_of_measure_snapshot,status,best_before_date,opened_at,recommended_use_by,closed_at,updated_at,version')
         .eq('community_id', targetCommunityId).order('opened_at'),
       supabase.from('stock_movements').select('id,community_id,product_id,stock_batch_id,opened_package_id,transaction_group_id,movement_type,quantity,unit_of_measure,package_capacity_snapshot,quantity_before,quantity_after,reason,notes,reverses_movement_id,created_at')
@@ -109,6 +109,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
 
     const categoryNames = new Map((categoriesResult.data ?? []).map((row) => [row.id, row.name]))
     setCategories((categoriesResult.data ?? []).map((row) => row.name))
+    const contributorByBatch = new Map((batchesResult.data ?? []).map((batch) => [batch.id, batch.public_contributor_name]))
     const sealedByProduct = new Map<string, number>()
     for (const batch of batchesResult.data ?? []) {
       sealedByProduct.set(batch.product_id, (sealedByProduct.get(batch.product_id) ?? 0) + batch.remaining_sealed_quantity)
@@ -118,7 +119,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
         ...productFromRow(row, categoryNames, sealedByProduct.get(row.id) ?? 0),
         sealedBatches: (batchesResult.data ?? []).filter((batch) => batch.product_id === row.id && batch.remaining_sealed_quantity > 0).map((batch) => ({
           id: batch.id, quantity: batch.remaining_sealed_quantity, capacity: Number(batch.package_capacity_snapshot),
-          bestBefore: batch.best_before_date ?? undefined,
+          bestBefore: batch.best_before_date ?? undefined, contributorName: batch.public_contributor_name ?? undefined,
         })),
       }),
     )
@@ -132,6 +133,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
       openedAt: row.opened_at,
       expires: row.recommended_use_by ?? row.best_before_date ?? undefined,
       version: Number(row.version),
+      contributorName: contributorByBatch.get(row.source_batch_id) ?? undefined,
     }))
     const movements = (movementsResult.data ?? []).map((row) => ({
       id: row.id,
@@ -144,6 +146,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
       packageCode: packages.find((item) => item.id === row.opened_package_id)?.code,
       createdAt: row.created_at,
       note: row.reason ?? row.notes ?? undefined,
+      contributorName: row.movement_type === 'GOODS_RECEIPT' ? contributorByBatch.get(row.stock_batch_id) ?? undefined : undefined,
     }))
     const votesByRequest = new Map<string, { upvotes: number; downvotes: number; my_vote: number | null }>(
       (votesResult.data ?? []).map((vote: { request_id: string; upvotes: number; downvotes: number; my_vote: number | null }) => [vote.request_id, vote]),
@@ -394,6 +397,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
       const packageRecord = {
         id: crypto.randomUUID(), code, productId: product.id, initial: batch.capacity,
         remaining, status: (remaining === 0 ? 'CONSUMED' : 'OPENED') as PackageStatus, openedAt: new Date().toISOString(),
+        contributorName: batch.contributorName,
       }
       return {
         ...current,
@@ -442,15 +446,17 @@ export function InventoryProvider({ children }: PropsWithChildren) {
     const product = state.products.find((item) => item.id === productId)
     if (!product) throw new Error('PRODUCT_NOT_FOUND')
     const capacity = details?.packageCapacity ?? product.packageCapacity
+    const contributorName = details?.contributorName?.trim() || undefined
+    if (contributorName && contributorName.length > 80) throw new Error('Der Name darf höchstens 80 Zeichen lang sein.')
     if (!Number.isFinite(capacity) || capacity <= 0 || capacity > 999999999.999 || Math.abs(capacity * 1000 - Math.round(capacity * 1000)) > 1e-6
       || (product.trackingMethod === 'PIECE_BASED' && !Number.isInteger(capacity))
       || (product.trackingMethod === 'WHOLE_UNIT' && capacity !== 1) || (product.trackingMethod === 'PERCENTAGE_BASED' && capacity !== 100)) throw new Error('Invalid package contents.')
     if (!isDemo) {
       if (!supabase || !communityId) throw new Error('Redeem a community invitation before contributing.')
-      const result = await supabase.rpc('receive_stock_with_capacity', {
+      const result = await supabase.rpc('receive_stock_with_contributor', {
         p_community_id: communityId, p_product_id: productId, p_quantity: quantity,
         p_best_before: details?.bestBefore || null, p_idempotency_key: crypto.randomUUID(),
-        p_contributor_name: null, p_anonymous: true, p_notes: details?.notes || null, p_package_capacity: capacity,
+        p_contributor_name: contributorName ?? null, p_notes: details?.notes || null, p_package_capacity: capacity,
       })
       if (result.error) throw readableError(result.error)
       await refresh(true)
@@ -461,8 +467,8 @@ export function InventoryProvider({ children }: PropsWithChildren) {
       if (!product) throw new Error('PRODUCT_NOT_FOUND')
       return {
         ...current,
-        products: current.products.map((item) => item.id === productId ? { ...item, sealed: item.sealed + quantity, sealedBatches: [...(item.sealedBatches ?? []), { id: crypto.randomUUID(), quantity, capacity, bestBefore: details?.bestBefore || undefined }] } : item),
-        movements: [{ ...recordMovement(current, product, 'GOODS_RECEIPT', quantity), note: details?.notes || product.name }, ...current.movements],
+        products: current.products.map((item) => item.id === productId ? { ...item, sealed: item.sealed + quantity, sealedBatches: [...(item.sealedBatches ?? []), { id: crypto.randomUUID(), quantity, capacity, bestBefore: details?.bestBefore || undefined, contributorName }] } : item),
+        movements: [{ ...recordMovement(current, product, 'GOODS_RECEIPT', quantity), note: details?.notes || product.name, contributorName }, ...current.movements],
       }
     })
   }, [communityId, refresh, state.products, update])
@@ -515,26 +521,28 @@ export function InventoryProvider({ children }: PropsWithChildren) {
     }))
   }, [communityId, refresh, update])
 
-  const addProduct = useCallback<InventoryActions['addProduct']>(async (draft, quantity) => {
+  const addProduct = useCallback<InventoryActions['addProduct']>(async (draft, quantity, name) => {
     if (!draft.name.trim() || !Number.isInteger(quantity) || quantity < 1) throw new Error('Check the product name and package quantity.')
+    const contributorName = name?.trim() || undefined
+    if (contributorName && contributorName.length > 80) throw new Error('Der Name darf höchstens 80 Zeichen lang sein.')
     if (!isDemo) {
       if (!supabase || !communityId) throw new Error('An active community membership is required.')
-      const result = await supabase.rpc('member_create_product', {
+      const result = await supabase.rpc('member_create_product_with_contributor', {
         p_community_id: communityId, p_name: draft.name.trim(), p_brand: draft.brand || null,
         p_category_name: draft.category, p_tracking_method: draft.trackingMethod,
         p_package_capacity: draft.packageCapacity, p_unit_of_measure: draft.unit,
-        p_quantity: quantity, p_minimum_sealed_stock: draft.minimum,
+        p_quantity: quantity, p_minimum_sealed_stock: draft.minimum, p_contributor_name: contributorName ?? null,
       })
       if (result.error) throw readableError(result.error)
       await refresh(true)
       return
     }
     update((current) => {
-      const product: Product = { ...draft, id: crypto.randomUUID(), sealed: quantity, active: true, sealedBatches: [{ id: crypto.randomUUID(), quantity, capacity: draft.packageCapacity }] }
+      const product: Product = { ...draft, id: crypto.randomUUID(), sealed: quantity, active: true, sealedBatches: [{ id: crypto.randomUUID(), quantity, capacity: draft.packageCapacity, contributorName }] }
       return {
         ...current,
         products: [product, ...current.products],
-        movements: [recordMovement(current, product, 'GOODS_RECEIPT', quantity), ...current.movements],
+        movements: [{ ...recordMovement(current, product, 'GOODS_RECEIPT', quantity), contributorName }, ...current.movements],
       }
     })
   }, [communityId, refresh, update])

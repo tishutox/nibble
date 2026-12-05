@@ -1,5 +1,5 @@
 import { createElement, type PropsWithChildren } from 'react'
-import { cleanup, renderHook, waitFor } from '@testing-library/react'
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 const { signInWithPassword, getSession, onAuthStateChange, from, rpc } = vi.hoisted(() => ({
@@ -56,6 +56,15 @@ it('loads vote totals and the current vote without exposing voter identities', a
   from.mockImplementation((table: string) => {
     const data = table === 'snack_requests'
       ? [{ id: 'request-id', requested_name: 'Snack', status: 'OPEN', created_at: '2026-01-01' }]
+      : table === 'products'
+        ? [{ id: 'product-id', category_id: 'category-id', name: 'Snack', tracking_method: 'PIECE_BASED', package_capacity: 15, unit_of_measure: 'pieces', minimum_sealed_stock: 1, is_active: true }]
+      : table === 'stock_batches'
+        ? [{ id: 'batch-id', product_id: 'product-id', remaining_sealed_quantity: 1, package_capacity_snapshot: 15, public_contributor_name: 'Anna' },
+          { id: 'opened-batch', product_id: 'product-id', remaining_sealed_quantity: 0, package_capacity_snapshot: 18, public_contributor_name: 'Ben' }]
+      : table === 'opened_packages'
+        ? [{ id: 'opened-id', product_id: 'product-id', source_batch_id: 'opened-batch', package_code: 'SNK-001', initial_quantity: 18, remaining_quantity: 9, status: 'OPENED', opened_at: '2026-01-01', version: 1 }]
+      : table === 'stock_movements'
+        ? [{ id: 'movement-id', product_id: 'product-id', stock_batch_id: 'batch-id', movement_type: 'GOODS_RECEIPT', quantity: 1, unit_of_measure: 'packages', created_at: '2026-01-01' }]
       : []
     const result = { data, error: null }
     const query = {
@@ -83,4 +92,20 @@ it('loads vote totals and the current vote without exposing voter identities', a
   expect(result.current.state.requests[0].votes).toBe(2)
   expect(result.current.state.requests[0].downvotes).toBe(1)
   expect(result.current.state.requests[0].myVote).toBe(-1)
+  expect(result.current.state.products[0].sealedBatches?.[0].contributorName).toBe('Anna')
+  expect(result.current.state.packages[0].contributorName).toBe('Ben')
+  expect(result.current.state.movements[0].contributorName).toBe('Anna')
+
+  await act(async () => {
+    await result.current.receive('product-id', 1, { packageCapacity: 18, contributorName: '  Alex  ' })
+  })
+  expect(rpc).toHaveBeenCalledWith('receive_stock_with_contributor', expect.objectContaining({ p_contributor_name: 'Alex' }))
+  await act(async () => {
+    await result.current.receive('product-id', 1, { contributorName: '  ' })
+  })
+  expect(rpc).toHaveBeenCalledWith('receive_stock_with_contributor', expect.objectContaining({ p_contributor_name: null }))
+  await act(async () => {
+    await result.current.addProduct({ name: 'New snack', brand: '', category: 'Snacks', trackingMethod: 'PIECE_BASED', packageCapacity: 15, unit: 'pieces', minimum: 1 }, 1, ' Alex ')
+  })
+  expect(rpc).toHaveBeenCalledWith('member_create_product_with_contributor', expect.objectContaining({ p_contributor_name: 'Alex' }))
 })

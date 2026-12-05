@@ -4,6 +4,8 @@ Apply migrations separately from frontend deployment. The first migration define
 
 The member inventory migration enables immediate product creation for active members, stores receipt-specific package capacity and adds up/down wish votes. Apply it before deploying the matching frontend. Existing votes become upvotes; existing pending product proposals remain pending.
 
+The contributor-name migration adds an explicitly public, optional batch name. Only names entered through the new forms are exposed to community members; older contribution records are not made public. The name describes who brought the batch, not ownership.
+
 ## Important invariants
 
 - Sealed stock is the sum of `stock_batches.remaining_sealed_quantity`; there is no duplicate editable stock counter.
