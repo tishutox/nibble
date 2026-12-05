@@ -39,9 +39,9 @@ const adminLinks = [
 const categories = ['Alle', 'Geöffnet', 'Süßigkeiten', 'Salzige Snacks', 'Getränke', 'Gebäck', 'Sonstiges']
 
 function Logo({ small = false }: { small?: boolean }) {
-  return <Link to="/snacks" className={`brand ${small ? 'brand-small' : ''}`} aria-label="VOIDventory home">
+  return <Link to="/snacks" className={`brand ${small ? 'brand-small' : ''}`} aria-label="nibble[] home">
     <span className="brand-mark"><Package size={small ? 18 : 21} strokeWidth={2.2} /></span>
-    <span>VOID<span className="brand-light">ventory</span></span>
+    <span>nibble<span className="brand-light">[]</span></span>
   </Link>
 }
 
@@ -98,7 +98,7 @@ function AdminLayout({ children }: { children: ReactNode }) {
   return <div className="admin-shell">
     <aside className={`sidebar ${open ? 'sidebar-open' : ''}`}>
       <div className="sidebar-brand"><Logo /><button className="icon-button sidebar-close" onClick={() => setOpen(false)} aria-label="Close menu"><X size={19} /></button></div>
-      <div className="sidebar-community"><span className="community-dot">V</span><span><b>VOID · Informatik</b><small>Community workspace</small></span><ChevronDown size={15} /></div>
+      <div className="sidebar-community"><span className="community-dot">n</span><span><b>nibble[]</b><small>Community workspace</small></span><ChevronDown size={15} /></div>
       <div className="nav-caption">WORKSPACE</div>
       <nav className="sidebar-nav" aria-label="Management navigation">
         {adminLinks.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} onClick={() => setOpen(false)} className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}>
@@ -170,7 +170,7 @@ function SnackHome() {
   const openedCount = state.packages.filter((item) => item.status === 'OPENED').length
   return <>
     <section className="welcome-row">
-      <div><div className="eyebrow">VOID · FACHSCHAFT INFORMATIK</div><h1>{t('snackTime')} <span className="wave">✦</span></h1><p>{t('snackSubtitle')}</p></div>
+      <div><div className="eyebrow">nibble[] · COMMUNITY</div><h1>{t('snackTime')} <span className="wave">✦</span></h1><p>{t('snackSubtitle')}</p></div>
       <div className="welcome-note"><Sparkles size={16} /><span>Gemeinsam gut versorgt</span></div>
     </section>
     <section className="open-summary">
@@ -412,13 +412,13 @@ function SettingsPage() {
     void i18n.changeLanguage(value)
   }
   return <>
-    <PageTitle eyebrow="PREFERENCES" title={t('settings')} description="Passe VOIDventory an deine Bedürfnisse an." />
+    <PageTitle eyebrow="PREFERENCES" title={t('settings')} description="Passe nibble[] an deine Bedürfnisse an." />
     <div className="settings-list">
       <section className="setting-item"><div className="setting-icon"><Sun size={18} /></div><div><b>Darstellung</b><span>Wähle dein bevorzugtes Erscheinungsbild.</span></div><select value={theme} onChange={(event) => changeTheme(event.target.value)}><option value="dark">Dunkel</option><option value="light">Hell</option><option value="system">System</option></select></section>
       <section className="setting-item"><div className="setting-icon">文</div><div><b>Sprache</b><span>Sprache der Benutzeroberfläche.</span></div><select value={i18n.language.startsWith('en') ? 'en' : 'de'} onChange={(event) => changeLocale(event.target.value)}><option value="de">Deutsch</option><option value="en">English</option></select></section>
       <section className="setting-item"><div className="setting-icon"><Download size={18} /></div><div><b>App installieren</b><span>Zum Startbildschirm hinzufügen und schneller öffnen.</span>{showInstallTips && <small className="install-tips">iOS: Safari → Teilen → Zum Home-Bildschirm. Andere Browser: Menü öffnen und „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.</small>}</div><button className="button button-quiet" onClick={() => setShowInstallTips((value) => !value)}>{showInstallTips ? 'Schließen' : 'Installationshilfe'}</button></section>
-      <section className="setting-item"><div className="setting-icon"><Shield size={18} /></div><div><b>Community</b><span>VOID · Fachschaft Informatik<br />Mitgliedsstatus: Demo session</span></div><Link className="button button-quiet" to="/admin/login">Management öffnen</Link></section>
-      <section className="setting-item"><div className="setting-icon"><CircleHelp size={18} /></div><div><b>Über VOIDventory</b><span>Community-powered snack management · v0.1.0</span></div><a className="button button-quiet" href="https://github.com/" target="_blank" rel="noreferrer">GitHub <ExternalLink size={14} /></a></section>
+      <section className="setting-item"><div className="setting-icon"><Shield size={18} /></div><div><b>Community</b><span>nibble[]<br />Mitgliedsstatus: Demo session</span></div><Link className="button button-quiet" to="/admin/login">Management öffnen</Link></section>
+      <section className="setting-item"><div className="setting-icon"><CircleHelp size={18} /></div><div><b>Über nibble[]</b><span>Community-powered snack management · v0.1.0</span></div><a className="button button-quiet" href="https://github.com/" target="_blank" rel="noreferrer">GitHub <ExternalLink size={14} /></a></section>
       <section className="setting-item danger-setting"><div className="setting-icon"><Trash2 size={18} /></div><div><b>Lokale Demo-Daten löschen</b><span>Nur Daten dieses Browsers werden zurückgesetzt.</span></div><button className="button button-danger" onClick={() => { localStorage.removeItem('voidventory:demo:v1'); window.location.reload() }}>Zurücksetzen</button></section>
     </div>
   </>
@@ -497,7 +497,7 @@ function AdminProductsPage() {
     const safeCell = (value: string) => /^[=+\-@]/.test(value) ? `'${value}` : value
     const csv = rows.map((row) => row.map((cell) => `"${safeCell(cell).replaceAll('"', '""')}"`).join(',')).join('\n')
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-    const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'voidventory-products.csv'; anchor.click(); URL.revokeObjectURL(url)
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'nibble-products.csv'; anchor.click(); URL.revokeObjectURL(url)
   }
   const products = state.products.filter((item) => `${item.name} ${item.brand}`.toLowerCase().includes(filter.toLowerCase()))
   return <>
@@ -554,7 +554,7 @@ function MovementsPage() {
     const rows = [['timestamp', 'product', 'type', 'quantity', 'unit', 'package'], ...state.movements.map((item) => [item.createdAt, state.products.find((p) => p.id === item.productId)?.name ?? '', item.type, String(item.quantity), item.unit, item.packageCode ?? ''])]
     const escape = (value: string) => /^[=+\-@]/.test(value) ? `'${value}` : value
     const blob = new Blob([rows.map((row) => row.map((field) => `"${escape(field).replaceAll('"', '""')}"`).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'voidventory-movements.csv'; anchor.click(); URL.revokeObjectURL(url)
+    const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'nibble-movements.csv'; anchor.click(); URL.revokeObjectURL(url)
   }
   return <><PageTitle eyebrow="AUDIT TRAIL" title="Stock movements" description="Append-only record of receipts, consumption and package lifecycle." action={<button className="button button-quiet" onClick={csv}><Download size={16} />Export CSV</button>} /><ActivityPage /></>
 }
@@ -637,7 +637,7 @@ function ProductionWelcome() {
     }
     finally { setBusy(false) }
   }
-  return <div className="config-screen"><div className="config-card"><Logo /><span className="eyebrow">COMMUNITY ACCESS</span><h1>Welcome to VOIDventory</h1><p>Join the community snack shelf. A valid invitation code is required before inventory is visible.</p>{error && <div className="inline-error" role="alert">{error}</div>}
+  return <div className="config-screen"><div className="config-card"><Logo /><span className="eyebrow">COMMUNITY ACCESS</span><h1>Welcome to nibble[]</h1><p>Join the community snack shelf. A valid invitation code is required before inventory is visible.</p>{error && <div className="inline-error" role="alert">{error}</div>}
     {captchaSiteKey
       ? <TurnstileChallenge key={captchaRetry} siteKey={captchaSiteKey} onTokenChange={setCaptchaToken} />
       : <div className="info-box" role="status">Guest access is disabled until a Turnstile site key is configured.</div>}
@@ -665,7 +665,7 @@ function ConfigurationPage() {
   const url = import.meta.env.VITE_SUPABASE_URL
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
   if (url && key) return <Navigate to="/admin/login" replace />
-  return <div className="config-screen"><div className="config-card"><Logo /><span className="eyebrow">SETUP REQUIRED</span><h1>Connect your community</h1><p>VOIDventory needs its Supabase project configuration before it can load or change real inventory. It will not fall back to demo data.</p><div className="config-check"><AlertCircle size={17} /><span><b>Supabase URL</b><small>{url ? 'Configured' : 'Missing VITE_SUPABASE_URL'}</small></span></div><div className="config-check"><AlertCircle size={17} /><span><b>Publishable key</b><small>{key ? 'Configured' : 'Missing VITE_SUPABASE_PUBLISHABLE_KEY'}</small></span></div><p className="config-help">Copy <code>.env.example</code> to <code>.env.local</code>, set the public project URL and publishable key, then restart the development server.</p><small className="config-footnote">For local previews, set <code>VITE_DEMO_MODE=true</code>. Never add service-role keys to the frontend.</small></div></div>
+  return <div className="config-screen"><div className="config-card"><Logo /><span className="eyebrow">SETUP REQUIRED</span><h1>Connect your community</h1><p>nibble[] needs its Supabase project configuration before it can load or change real inventory. It will not fall back to demo data.</p><div className="config-check"><AlertCircle size={17} /><span><b>Supabase URL</b><small>{url ? 'Configured' : 'Missing VITE_SUPABASE_URL'}</small></span></div><div className="config-check"><AlertCircle size={17} /><span><b>Publishable key</b><small>{key ? 'Configured' : 'Missing VITE_SUPABASE_PUBLISHABLE_KEY'}</small></span></div><p className="config-help">Copy <code>.env.example</code> to <code>.env.local</code>, set the public project URL and publishable key, then restart the development server.</p><small className="config-footnote">For local previews, set <code>VITE_DEMO_MODE=true</code>. Never add service-role keys to the frontend.</small></div></div>
 }
 
 function ProductRoute() {

@@ -19,8 +19,8 @@ export default defineConfig(({ mode }) => {
         includeAssets: ['icons/voidventory.svg', 'icons/voidventory-192.svg', 'icons/voidventory-512.svg'],
         manifest: {
           id: base,
-          name: 'VOIDventory',
-          short_name: 'VOIDventory',
+          name: 'nibble[]',
+          short_name: 'nibble[]',
           description: 'Community-powered snack inventory management',
           theme_color: '#101114',
           background_color: '#101114',

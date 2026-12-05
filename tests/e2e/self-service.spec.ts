@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test'
 
 test('browses and searches the seeded snack shelf', async ({ page }) => {
   await page.goto('/')
+  await expect(page).toHaveTitle('nibble[]')
+  await expect(page.getByRole('link', { name: 'nibble[] home' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Snack time!' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'View Toffifee' })).toBeVisible()
 

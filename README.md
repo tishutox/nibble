@@ -1,6 +1,6 @@
-# VOIDventory
+# nibble[]
 
-Community-powered snack management for shared snack shelves and volunteer-run spaces. VOIDventory models inventory as product master data, sealed stock batches, individually tracked opened packages and an append-only movement ledger—not as a checkout or debt system.
+Community-powered snack management for shared snack shelves and volunteer-run spaces. nibble[] models inventory as product master data, sealed stock batches, individually tracked opened packages and an append-only movement ledger—not as a checkout or debt system.
 
 > **Current delivery:** functional, isolated browser demo plus a Supabase-backed foundation for membership, inventory reads and core stock RPCs. The database migration is a starting point for a staged rollout; see [known limitations](#known-limitations) before using it with real inventory.
 
