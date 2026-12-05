@@ -18,6 +18,15 @@ describe('inventory calculations', () => {
     expect(getInventorySnapshot(pringles, initialDemoState.packages).packageEquivalents).toBe(1.5)
   })
 
+  it('uses each batch and opened package capacity for mixed package sizes', () => {
+    const toffifee = initialDemoState.products.find((product) => product.id === 'toffifee')!
+    const product = { ...toffifee, sealed: 2, sealedBatches: [{ id: 'a', quantity: 1, capacity: 15 }, { id: 'b', quantity: 1, capacity: 18 }] }
+    const packages = [{ ...initialDemoState.packages[0], initial: 18, remaining: 9 }]
+    const snapshot = getInventorySnapshot(product, packages)
+    expect(snapshot.totalContents).toBe(42)
+    expect(snapshot.packageEquivalents).toBe(2.5)
+  })
+
   it('sorts opened packages and uses minimum stock thresholds', () => {
     const product: Product = {
       id: 'test', name: 'Test', brand: '', category: 'Other', trackingMethod: 'PIECE_BASED',

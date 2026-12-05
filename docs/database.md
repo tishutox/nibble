@@ -2,6 +2,8 @@
 
 Apply migrations separately from frontend deployment. The first migration defines communities, memberships, hashed invitations, categories, products, sealed stock batches, opened packages, the movement ledger, contributions, requests/votes, proposals, stocktakes and community settings.
 
+The member inventory migration enables immediate product creation for active members, stores receipt-specific package capacity and adds up/down wish votes. Apply it before deploying the matching frontend. Existing votes become upvotes; existing pending product proposals remain pending.
+
 ## Important invariants
 
 - Sealed stock is the sum of `stock_batches.remaining_sealed_quantity`; there is no duplicate editable stock counter.

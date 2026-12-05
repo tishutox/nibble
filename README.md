@@ -8,7 +8,7 @@ Community-powered snack management for shared snack shelves and volunteer-run sp
 
 - Responsive self-service catalog with search, category filters, opened-package-first suggestions and quantity-aware consumption.
 - Four tracking methods: whole units, countable pieces, estimated percentage and grams.
-- Package opening, partial consumption, combined open-and-consume, receipts, snack requests, voting, activity history and product proposals.
+- Member-created products without moderation, batch-specific package sizes, package opening, receipts, snack requests and up/down voting.
 - Management routes for live inventory overview, products, open packages, movements, stocktakes and analytics.
 - Explicit development demo mode with isolated browser storage; production does not silently load demo data.
 - German-default locale, English option, dark/light theme, hash routing and an installable PWA shell.
@@ -35,7 +35,7 @@ flowchart LR
   Domain --> Demo
 ```
 
-In demo mode, changes remain in the current browser and are visibly marked. In production, the frontend requires a Supabase URL and publishable key, then requires a Supabase session and an active community membership. A guest must redeem an invitation before inventory is queried. The browser does not receive service-role credentials.
+In demo mode, changes remain in the current browser and are visibly marked. In production, the frontend requires a Supabase URL and publishable key, then requires a Supabase session and an active community membership. A guest must redeem an invitation before inventory is queried. Any active member can create products immediately and record goods receipts. The browser does not receive service-role credentials.
 
 ### Package lifecycle
 
@@ -152,7 +152,9 @@ Focused unit tests cover package-equivalent calculations, low-stock detection, q
 
 ## ERP concepts represented
 
-Product master data is separate from physical package records. Goods receipts create batch positions; opening a package transfers a batch quantity to an individually identified package; consumption/disposal produce movement records; stocktake discrepancies are reviewed instead of silently overwritten. Quantities retain their unit and package-capacity snapshot so grams, pieces and package equivalents are not summed as if interchangeable. Voluntary goods contributions do not create debts or payment obligations.
+Product master data is separate from physical package records. Goods receipts create batch positions with their own package capacity; members select a batch when opening a package, so different pack sizes remain distinct. Percentage-tracked packages use 100% and whole units use one unit. Consumption/disposal produce movement records; stocktake discrepancies are reviewed instead of silently overwritten. Voluntary goods contributions do not create debts or payment obligations.
+
+Members may cast one upvote or downvote per open wish. Clicking the same button again removes the vote; clicking the other changes it. Existing votes migrate as upvotes. Anonymous sessions are browser-specific, so a new session is treated as a different member.
 
 ## Privacy and security
 
@@ -166,7 +168,7 @@ Product master data is separate from physical package records. Goods receipts cr
 
 ## Known limitations
 
-- The SQL migration currently implements invitation redemption, goods receipt, package opening, combined opening/consumption, partial/percentage consumption, whole-unit consumption, opened-package disposal, snack requests, voting and initial product creation. It does not yet implement all requested administrative correction/reversal/stocktake finalization/proposal approval workflows.
+- The SQL migrations implement invitation redemption, goods receipt, package opening, combined opening/consumption, partial/percentage consumption, whole-unit consumption, opened-package disposal, snack requests, voting and product creation. Administrative correction/reversal and stocktake finalization remain incomplete; older pending proposals are not automatically published.
 - The stocktake screen updates browser-local demo stock and records discrepancy movements. It is not a production reconciliation RPC; do not use it to reconcile real stock.
 - Product/category editing, batch-level sealed disposal, pagination, production CSV export for all management datasets, and several admin sections are not complete.
 - The service worker precaches the application shell and avoids runtime API caching, but there is no update prompt UI, persistent safe offline snapshot timestamp or native install prompt yet.

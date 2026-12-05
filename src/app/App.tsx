@@ -8,7 +8,7 @@ import {
   ChevronDown, CircleHelp, ClipboardList, Coffee, Cookie, DoorOpen, Download,
   ExternalLink, FileClock, LayoutDashboard, LogOut, Menu, Minus, Package,
   PackageCheck, Plus, Search, Settings, Shield, Sparkles, Star, Sun, Trash2,
-  TrendingDown, TrendingUp, Users, Wifi, WifiOff, X,
+  ThumbsDown, ThumbsUp, TrendingDown, TrendingUp, Users, Wifi, WifiOff, X,
 } from 'lucide-react'
 import {
   Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -196,6 +196,9 @@ function ConsumeDialog({ product, onClose, onSuccess }: { product: Product; onCl
   const online = useOnlineStatus()
   const inventory = getInventorySnapshot(product, state.packages)
   const [packageId, setPackageId] = useState(inventory.recommended?.id ?? '')
+  const batches = product.sealedBatches?.filter((batch) => batch.quantity > 0) ?? []
+  const [batchId, setBatchId] = useState(batches[0]?.id ?? '')
+  const selectedBatch = batches.find((batch) => batch.id === batchId)
   const [amount, setAmount] = useState(product.trackingMethod === 'PERCENTAGE_BASED' ? Math.max(0, (inventory.recommended?.remaining ?? 100) - 25) : 1)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -209,7 +212,7 @@ function ConsumeDialog({ product, onClose, onSuccess }: { product: Product; onCl
     try {
       if (product.trackingMethod === 'WHOLE_UNIT') await consume(product, undefined, amount)
       else if (packageAvailable) await consume(product, packageId, amount)
-      else if (product.sealed > 0) await openPackage(product, amount)
+      else if (product.sealed > 0) await openPackage(product, amount, batchId)
       else throw new Error('No open package or sealed stock is available.')
       onSuccess(product.trackingMethod === 'PERCENTAGE_BASED' ? `${product.name} updated.` : `${formatQuantity(amount, product.unit)} recorded for ${product.name}.`)
     } catch (reason) {
@@ -229,14 +232,14 @@ function ConsumeDialog({ product, onClose, onSuccess }: { product: Product; onCl
     if (inventory.opened.length && !window.confirm('An opened package is already available. Open another one anyway?')) return
     setOpenBusy(true); setError('')
     try {
-      await openPackage(product)
+      await openPackage(product, undefined, batchId)
       onSuccess(`A sealed ${product.name} package is now open. No contents were consumed.`)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'The package could not be opened.')
     } finally { setOpenBusy(false) }
   }
 
-  const remaining = packageAvailable?.remaining ?? (product.sealed ? product.packageCapacity : 0)
+  const remaining = packageAvailable?.remaining ?? (selectedBatch?.capacity ?? 0)
   const percentage = product.trackingMethod === 'PERCENTAGE_BASED'
   const maxAmount = percentage ? remaining - 1 : remaining
   return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
@@ -249,6 +252,11 @@ function ConsumeDialog({ product, onClose, onSuccess }: { product: Product; onCl
       {product.trackingMethod !== 'WHOLE_UNIT' && inventory.opened.length > 0 && <label className="field-label">Choose an opened package
         <select value={packageId} onChange={(event) => { setPackageId(event.target.value); setAmount(percentage ? Math.max(0, (inventory.opened.find((item) => item.id === event.target.value)?.remaining ?? 1) - 25) : 1) }}>
           {inventory.opened.map((item) => <option key={item.id} value={item.id}>{item.code} · {formatQuantity(item.remaining, product.unit)} remaining</option>)}
+        </select>
+      </label>}
+      {product.trackingMethod !== 'WHOLE_UNIT' && batches.length > 0 && <label className="field-label">Geschlossene Packung zum Öffnen
+        <select value={batchId} onChange={(event) => setBatchId(event.target.value)}>
+          {batches.map((batch) => <option key={batch.id} value={batch.id}>{formatQuantity(batch.capacity, product.unit)} pro Packung · {batch.quantity} verfügbar{batch.bestBefore ? ` · MHD ${batch.bestBefore}` : ''}</option>)}
         </select>
       </label>}
       {product.trackingMethod === 'WHOLE_UNIT' ? <div className="field-label">How many units?
@@ -278,58 +286,66 @@ function NumberStepper({ value, onChange, min, max }: { value: number; onChange:
 }
 
 function RestockPage() {
-  const { state, receive, submitProposal, isDemo } = useInventory()
+  const { state, receive, addProduct, isDemo, categories: availableCategories } = useInventory()
   const online = useOnlineStatus()
   const [mode, setMode] = useState<'existing' | 'new'>('existing')
   const [productId, setProductId] = useState(state.products[0]?.id ?? '')
   const [quantity, setQuantity] = useState(1)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const [bestBefore, setBestBefore] = useState('')
   const [contributionNote, setContributionNote] = useState('')
   const [tracking, setTracking] = useState<Product['trackingMethod']>('PIECE_BASED')
   const [capacity, setCapacity] = useState(15)
+  const [receiveCapacity, setReceiveCapacity] = useState(state.products[0]?.packageCapacity ?? 1)
+  const [category, setCategory] = useState(availableCategories[0] ?? '')
+  const selectedProduct = state.products.find((product) => product.id === productId)
   const proposalForm = useForm<{ name: string }>({ resolver: zodResolver(productNameSchema) })
 
   async function submitExisting(event: FormEvent) {
-    event.preventDefault(); setError(''); setMessage('')
-    try { await receive(productId, quantity, { bestBefore, notes: contributionNote }); setMessage(`Thanks! ${quantity} package${quantity === 1 ? '' : 's'} added to inventory.`) }
+    event.preventDefault(); setError(''); setMessage(''); setSaving(true)
+    try { await receive(productId, quantity, { bestBefore, notes: contributionNote, packageCapacity: receiveCapacity }); setMessage(`Thanks! ${quantity} package${quantity === 1 ? '' : 's'} added to inventory.`) }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not record this contribution.') }
+    finally { setSaving(false) }
   }
-  async function submitNewProposal(values: { name: string }) {
-    setError(''); setMessage('')
+  async function submitNewProduct(values: { name: string }) {
+    setError(''); setMessage(''); setSaving(true)
     const unit = tracking === 'WHOLE_UNIT' ? 'unit' : tracking === 'PIECE_BASED' ? 'pieces' : tracking === 'WEIGHT_BASED' ? 'g' : 'percent'
     const packageCapacity = tracking === 'WHOLE_UNIT' ? 1 : tracking === 'PERCENTAGE_BASED' ? 100 : capacity
     try {
-      await submitProposal({ name: values.name, brand: '', category: 'Sonstiges', trackingMethod: tracking, packageCapacity, unit, minimum: 1 }, quantity)
-      setMessage(`${values.name} was submitted for administrator review. It is not available until approved.`)
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not submit the proposal.') }
+      await addProduct({ name: values.name, brand: '', category, trackingMethod: tracking, packageCapacity, unit, minimum: 1 }, quantity)
+      setMessage(`${values.name} wurde hinzugefügt und ist sofort verfügbar.`)
+      proposalForm.reset()
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Produkt konnte nicht hinzugefügt werden.') }
+    finally { setSaving(false) }
   }
   return <>
     <PageTitle eyebrow="COMMUNITY CONTRIBUTIONS" title="Vorräte auffüllen" description="Danke, dass du etwas mitbringst! Beiträge sind freiwillig." />
-    <div className="restock-tabs"><button className={mode === 'existing' ? 'selected' : ''} onClick={() => setMode('existing')}><PackageCheck size={17} />Vorhandenes Produkt</button><button className={mode === 'new' ? 'selected' : ''} onClick={() => setMode('new')}><Sparkles size={17} />Neues Produkt vorschlagen</button></div>
+    <div className="restock-tabs"><button className={mode === 'existing' ? 'selected' : ''} onClick={() => { setMode('existing'); setError(''); setMessage('') }}><PackageCheck size={17} />Vorhandenes Produkt</button><button className={mode === 'new' ? 'selected' : ''} onClick={() => { setMode('new'); setError(''); setMessage('') }}><Sparkles size={17} />Neues Produkt hinzufügen</button></div>
     <div className="form-panel">
-      {!isDemo && !online && <div className="inline-error" role="status"><WifiOff size={16} />Offline — contributions and proposals are disabled.</div>}
+      {!isDemo && !online && <div className="inline-error" role="status"><WifiOff size={16} />Offline — Änderungen sind nicht möglich.</div>}
       {mode === 'existing' ? <form onSubmit={submitExisting}>
         <h2>Bestand einbuchen</h2><p>Ergänze Snacks, die bereits im Sortiment sind.</p>
-        <label className="field-label">Produkt<select value={productId} onChange={(event) => setProductId(event.target.value)}>{state.products.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
+        <label className="field-label">Produkt<select value={productId} onChange={(event) => { setProductId(event.target.value); setReceiveCapacity(state.products.find((item) => item.id === event.target.value)?.packageCapacity ?? 1) }}>{state.products.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
         <label className="field-label">Anzahl Packungen<NumberStepper value={quantity} onChange={setQuantity} min={1} max={99} /></label>
+        {selectedProduct && (selectedProduct.trackingMethod === 'PIECE_BASED' || selectedProduct.trackingMethod === 'WEIGHT_BASED') && <label className="field-label">Inhalt pro Packung in {selectedProduct.trackingMethod === 'PIECE_BASED' ? 'Stück' : 'Gramm'}<input type="number" min={selectedProduct.trackingMethod === 'PIECE_BASED' ? 1 : 0.001} step={selectedProduct.trackingMethod === 'PIECE_BASED' ? 1 : 0.001} required value={receiveCapacity} onChange={(event) => setReceiveCapacity(Number(event.target.value))} /></label>}
         <label className="field-label">Mindesthaltbar bis <input type="date" value={bestBefore} onChange={(event) => setBestBefore(event.target.value)} /></label>
         <label className="field-label">Notiz (optional)<textarea value={contributionNote} onChange={(event) => setContributionNote(event.target.value)} placeholder="Zum Beispiel: steht im oberen Regal" rows={3} /></label>
         {!isDemo && <div className="info-box"><Shield size={17} />You need an active community membership to submit a contribution.</div>}
         {message && <div className="success-box"><Check size={16} />{message}</div>}{error && <div role="alert" className="inline-error">{error}</div>}
-        <button className="button button-primary" type="submit" disabled={!isDemo && !online}><PackageCheck size={17} /> Bestand einbuchen</button>
-      </form> : <form onSubmit={proposalForm.handleSubmit(submitNewProposal)}>
-        <h2>Produkt vorschlagen</h2><p>Ein Admin prüft den Vorschlag. Es wird erst danach als verfügbar angezeigt.</p>
+        <button className="button button-primary" type="submit" disabled={saving || (!isDemo && !online)}><PackageCheck size={17} /> Bestand einbuchen</button>
+      </form> : <form onSubmit={proposalForm.handleSubmit(submitNewProduct)}>
+        <h2>Produkt hinzufügen</h2><p>Das Produkt und die mitgebrachten Packungen sind sofort verfügbar.</p>
         <label className="field-label">Produktname<input {...proposalForm.register('name')} placeholder="z. B. Salzbrezeln" aria-invalid={Boolean(proposalForm.formState.errors.name)} /></label>
         {proposalForm.formState.errors.name && <div className="inline-error" role="alert">{proposalForm.formState.errors.name.message}</div>}
-        <label className="field-label">Kategorie<select><option>Süßigkeiten</option><option>Salzige Snacks</option><option>Getränke</option><option>Sonstiges</option></select></label>
+        <label className="field-label">Kategorie<select required value={category} onChange={(event) => setCategory(event.target.value)}><option value="" disabled>Kategorie wählen</option>{availableCategories.map((item) => <option key={item}>{item}</option>)}</select></label>
         <label className="field-label">Tracking-Methode<select value={tracking} onChange={(event) => { const next = event.target.value as Product['trackingMethod']; setTracking(next); setCapacity(next === 'WEIGHT_BASED' ? 200 : 15) }}><option value="PIECE_BASED">Stückbasiert</option><option value="PERCENTAGE_BASED">Prozentbasiert</option><option value="WEIGHT_BASED">Gewichtsbasiert</option><option value="WHOLE_UNIT">Einzelartikel</option></select></label>
         {(tracking === 'PIECE_BASED' || tracking === 'WEIGHT_BASED') && <label className="field-label">Packungsinhalt in {tracking === 'PIECE_BASED' ? 'Stück' : 'Gramm'}<input type="number" min={1} step={tracking === 'PIECE_BASED' ? 1 : 0.1} required value={capacity} onChange={(event) => setCapacity(Number(event.target.value))} /></label>}
         <label className="field-label">Mitgebrachte Packungen<NumberStepper value={quantity} onChange={setQuantity} min={1} max={99} /></label>
-        {!isDemo && <div className="info-box"><Shield size={17} />This proposal requires an active community membership.</div>}
+        {!isDemo && <div className="info-box"><Shield size={17} />Eine aktive Community-Mitgliedschaft ist erforderlich.</div>}
         {message && <div className="success-box"><Check size={16} />{message}</div>}{error && <div role="alert" className="inline-error">{error}</div>}
-        <button className="button button-primary" type="submit" disabled={!isDemo && !online}>Vorschlag einreichen <ArrowRight size={16} /></button>
+        <button className="button button-primary" type="submit" disabled={saving || (!isDemo && !online)}>Produkt hinzufügen <ArrowRight size={16} /></button>
       </form>}
     </div>
   </>
@@ -366,10 +382,17 @@ function WishesPage() {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [sort, setSort] = useState<'POPULAR' | 'RECENT'>('POPULAR')
+  const [voting, setVoting] = useState<string | null>(null)
   async function submit(event: FormEvent) {
     event.preventDefault(); setNotice(''); setError('')
     try { await addRequest(name); setName(''); setNotice('Your snack request was added.') }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not add request.') }
+  }
+  async function castVote(requestId: string, direction: 1 | -1) {
+    setError(''); setVoting(requestId)
+    try { await vote(requestId, direction) }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Stimme konnte nicht gespeichert werden.') }
+    finally { setVoting(null) }
   }
   return <>
     <PageTitle eyebrow="MAKE A WISH" title="Snack-Wünsche" description="Was soll als Nächstes ins Regal? Stimme für Ideen ab oder füge eine hinzu." />
@@ -377,10 +400,11 @@ function WishesPage() {
     <form className="request-form" onSubmit={submit}><Sparkles size={19} /><input required value={name} onChange={(event) => setName(event.target.value)} placeholder="Welchen Snack wünschst du dir?" /><button className="button button-primary" type="submit" disabled={!isDemo && !online}>Wunsch senden</button></form>
     {notice && <div className="success-box">{notice}</div>}{error && <div className="inline-error">{error}</div>}
     <div className="section-heading"><div><h2>Ideen aus der Community</h2><p>{sort === 'POPULAR' ? 'Die beliebtesten Wünsche zuerst' : 'Neueste Wünsche zuerst'}</p></div><button className="sort-button" onClick={() => setSort((current) => current === 'POPULAR' ? 'RECENT' : 'POPULAR')}>{sort === 'POPULAR' ? 'Beliebtheit' : 'Neueste'} <ChevronDown size={15} /></button></div>
-    <div className="wish-list">{[...state.requests].sort((a, b) => sort === 'POPULAR' ? b.votes - a.votes : b.createdAt.localeCompare(a.createdAt)).map((request, index) => <article className="wish-card" key={request.id}>
+    <div className="wish-list">{[...state.requests].sort((a, b) => sort === 'POPULAR' ? (b.votes - (b.downvotes ?? 0)) - (a.votes - (a.downvotes ?? 0)) : b.createdAt.localeCompare(a.createdAt)).map((request, index) => <article className="wish-card" key={request.id}>
       <span className="wish-rank">{String(index + 1).padStart(2, '0')}</span><span className="wish-star"><Star size={18} /></span>
       <div className="wish-info"><b>{request.name}</b><span>{request.status === 'PLANNED' ? 'Geplant' : 'Wunsch aus der Community'} · {new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(new Date(request.createdAt))}</span></div>
-      <button className="vote-button" disabled={!isDemo && !online} onClick={() => void vote(request.id)}><TrendingUp size={15} /> {request.votes}</button>
+      <div className="wish-votes"><button className="vote-button" aria-label={`${request.name}: Daumen hoch`} aria-pressed={request.myVote === 1} disabled={voting !== null || request.status !== 'OPEN' || (!isDemo && !online)} onClick={() => void castVote(request.id, 1)}><ThumbsUp size={15} /> {request.votes}</button>
+      <button className="vote-button" aria-label={`${request.name}: Daumen runter`} aria-pressed={request.myVote === -1} disabled={voting !== null || request.status !== 'OPEN' || (!isDemo && !online)} onClick={() => void castVote(request.id, -1)}><ThumbsDown size={15} /> {request.downvotes ?? 0}</button></div>
     </article>)}</div>
   </>
 }
@@ -477,10 +501,11 @@ function InventoryTable({ limit }: { limit?: number }) {
 }
 
 function AdminProductsPage() {
-  const { state, addProduct } = useInventory()
+  const { state, addProduct, categories: availableCategories } = useInventory()
   const [showForm, setShowForm] = useState(false)
   const [filter, setFilter] = useState('')
   const [name, setName] = useState('')
+  const [category, setCategory] = useState(availableCategories[0] ?? '')
   const [quantity, setQuantity] = useState(1)
   const [tracking, setTracking] = useState<Product['trackingMethod']>('PIECE_BASED')
   const [error, setError] = useState('')
@@ -488,7 +513,7 @@ function AdminProductsPage() {
     event.preventDefault(); setError('')
     const unit = tracking === 'WHOLE_UNIT' ? 'unit' : tracking === 'WEIGHT_BASED' ? 'g' : tracking === 'PERCENTAGE_BASED' ? 'percent' : 'pieces'
     const capacity = tracking === 'WEIGHT_BASED' ? 200 : tracking === 'PIECE_BASED' ? 10 : tracking === 'PERCENTAGE_BASED' ? 100 : 1
-    try { await addProduct({ name, brand: '', category: 'Sonstiges', trackingMethod: tracking, packageCapacity: capacity, unit, minimum: 1 }, quantity); setName(''); setShowForm(false) }
+    try { await addProduct({ name, brand: '', category, trackingMethod: tracking, packageCapacity: capacity, unit, minimum: 1 }, quantity); setName(''); setShowForm(false) }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not create product.') }
   }
   function exportProducts() {
@@ -502,7 +527,7 @@ function AdminProductsPage() {
   const products = state.products.filter((item) => `${item.name} ${item.brand}`.toLowerCase().includes(filter.toLowerCase()))
   return <>
     <PageTitle eyebrow="INVENTORY MASTER DATA" title="Products" description={`${state.products.length} products in your catalog.`} action={<button className="button button-primary" onClick={() => setShowForm((value) => !value)}><Plus size={17} />New product</button>} />
-    {showForm && <form className="inline-form" onSubmit={submit}><label className="field-label">Product name<input required value={name} onChange={(event) => setName(event.target.value)} /></label><label className="field-label">Tracking method<select value={tracking} onChange={(event) => setTracking(event.target.value as Product['trackingMethod'])}><option value="PIECE_BASED">Piece based</option><option value="PERCENTAGE_BASED">Percentage based</option><option value="WEIGHT_BASED">Weight based</option><option value="WHOLE_UNIT">Whole unit</option></select></label><label className="field-label">Initial packages<NumberStepper value={quantity} onChange={setQuantity} min={1} max={100} /></label><button className="button button-primary">Create product</button>{error && <span className="inline-error">{error}</span>}</form>}
+    {showForm && <form className="inline-form" onSubmit={submit}><label className="field-label">Product name<input required value={name} onChange={(event) => setName(event.target.value)} /></label><label className="field-label">Category<select required value={category} onChange={(event) => setCategory(event.target.value)}><option value="" disabled>Choose a category</option>{availableCategories.map((item) => <option key={item}>{item}</option>)}</select></label><label className="field-label">Tracking method<select value={tracking} onChange={(event) => setTracking(event.target.value as Product['trackingMethod'])}><option value="PIECE_BASED">Piece based</option><option value="PERCENTAGE_BASED">Percentage based</option><option value="WEIGHT_BASED">Weight based</option><option value="WHOLE_UNIT">Whole unit</option></select></label><label className="field-label">Initial packages<NumberStepper value={quantity} onChange={setQuantity} min={1} max={100} /></label><button className="button button-primary">Create product</button>{error && <span className="inline-error">{error}</span>}</form>}
     <div className="admin-toolbar"><label className="search-field"><Search size={17} /><input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Search products…" /></label><button className="button button-quiet" onClick={exportProducts}><Download size={16} />Export CSV</button></div>
     <InventoryTableProducts products={products} />
   </>

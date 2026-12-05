@@ -9,6 +9,7 @@ export interface InventoryActions {
   userId: string | null
   communityId: string | null
   membershipRole: 'MEMBER' | 'ADMIN' | null
+  categories: string[]
   startGuest: (captchaToken: string) => Promise<void>
   signInAdmin: (email: string, password: string, captchaToken: string) => Promise<void>
   redeemInvitation: (code: string, displayName?: string) => Promise<void>
@@ -16,11 +17,11 @@ export interface InventoryActions {
   refresh: () => Promise<void>
   consume: (product: Product, packageId: string | undefined, quantity: number) => Promise<void>
   consumeSealedPackages: (product: Product, quantity: number) => Promise<void>
-  openPackage: (product: Product, consumeImmediately?: number) => Promise<void>
+  openPackage: (product: Product, consumeImmediately?: number, batchId?: string) => Promise<void>
   discardPackage: (packageId: string, reason: string) => Promise<void>
-  receive: (productId: string, quantity: number, details?: { bestBefore?: string; notes?: string }) => Promise<void>
+  receive: (productId: string, quantity: number, details?: { bestBefore?: string; notes?: string; packageCapacity?: number }) => Promise<void>
   addRequest: (name: string) => Promise<void>
-  vote: (requestId: string) => Promise<void>
+  vote: (requestId: string, direction: 1 | -1) => Promise<void>
   addProduct: (product: Omit<Product, 'id' | 'sealed' | 'active'>, quantity: number) => Promise<void>
   submitProposal: (product: Omit<Product, 'id' | 'sealed' | 'active'>, quantity: number) => Promise<void>
   finalizeStocktake: (counts: Record<string, number>) => Promise<void>

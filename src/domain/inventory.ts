@@ -14,6 +14,13 @@ export type MovementType =
   | 'STOCKTAKE_ADJUSTMENT'
   | 'REVERSAL'
 
+export interface SealedBatch {
+  id: string
+  quantity: number
+  capacity: number
+  bestBefore?: string
+}
+
 export interface Product {
   id: string
   name: string
@@ -23,6 +30,7 @@ export interface Product {
   packageCapacity: number
   unit: 'unit' | 'pieces' | 'percent' | 'g'
   sealed: number
+  sealedBatches?: SealedBatch[]
   minimum: number
   active: boolean
   description?: string
@@ -56,6 +64,8 @@ export interface SnackRequest {
   id: string
   name: string
   votes: number
+  downvotes?: number
+  myVote?: 1 | -1 | null
   status: 'OPEN' | 'PLANNED' | 'FULFILLED'
   createdAt: string
 }
@@ -96,14 +106,15 @@ export function getInventorySnapshot(product: Product, packages: OpenPackage[]):
       return a.openedAt.localeCompare(b.openedAt)
     })
   const openedContents = opened.reduce((sum, item) => sum + item.remaining, 0)
-  const equivalent = product.trackingMethod === 'PERCENTAGE_BASED'
-    ? openedContents / 100
-    : openedContents / product.packageCapacity
+  const equivalent = opened.reduce((sum, item) => sum + item.remaining / item.initial, 0)
+  const sealedContents = product.sealedBatches
+    ? product.sealedBatches.reduce((sum, batch) => sum + batch.quantity * batch.capacity, 0)
+    : product.sealed * product.packageCapacity
 
   return {
     sealed: product.sealed,
     opened,
-    totalContents: product.sealed * product.packageCapacity + openedContents,
+    totalContents: sealedContents + openedContents,
     packageEquivalents: product.sealed + equivalent,
     recommended: opened[0],
   }

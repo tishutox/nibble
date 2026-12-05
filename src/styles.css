@@ -177,6 +177,8 @@ td b { color: var(--text); font-weight: 600; }
 .wish-info b { font-size: 12px; }
 .wish-info span { color: var(--muted); font-size: 10px; }
 .vote-button { display: flex; min-width: 58px; min-height: 34px; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--border); border-radius: 8px; color: var(--primary); background: var(--surface-raised); cursor: pointer; font-size: 11px; }
+.wish-votes { display: flex; flex-wrap: wrap; gap: 5px; }
+.vote-button[aria-pressed='true'] { border-color: var(--primary); background: rgb(180 161 255 / 15%); }
 .settings-list { max-width: 790px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .setting-item { display: flex; min-height: 77px; align-items: center; gap: 14px; padding: 14px 17px; border-bottom: 1px solid var(--border-subtle); }
 .setting-item:last-child { border-bottom: 0; }

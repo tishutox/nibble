@@ -12,9 +12,15 @@ function readState(): InventoryState {
   if (!isDemo) return emptyState
   try {
     const stored = localStorage.getItem(storageKey)
-    if (!stored) return initialDemoState
-    const parsed = JSON.parse(stored) as Partial<InventoryState>
-    return { ...initialDemoState, ...parsed, proposals: parsed.proposals ?? [] }
+    const parsed = stored ? JSON.parse(stored) as Partial<InventoryState> : initialDemoState
+    const result = { ...initialDemoState, ...parsed, proposals: parsed.proposals ?? [] }
+    return {
+      ...result,
+      products: result.products.map((product) => ({
+        ...product,
+        sealedBatches: product.sealedBatches ?? [{ id: `legacy-${product.id}`, quantity: product.sealed, capacity: product.packageCapacity }],
+      })),
+    }
   } catch (error) {
     console.error('Unable to load isolated demo data.', error)
     return initialDemoState
@@ -53,21 +59,35 @@ function productFromRow(row: Record<string, unknown>, categoryNames: Map<string,
   }
 }
 
+function takeDemoBatches(product: Product, quantity: number, batchId?: string): Product['sealedBatches'] {
+  let remaining = quantity
+  const batches = product.sealedBatches ?? [{ id: `legacy-${product.id}`, quantity: product.sealed, capacity: product.packageCapacity }]
+  const updated = batches.map((batch) => {
+    if (remaining === 0 || (batchId && batch.id !== batchId)) return batch
+    const taken = Math.min(batch.quantity, remaining)
+    remaining -= taken
+    return { ...batch, quantity: batch.quantity - taken }
+  })
+  if (remaining > 0) throw new Error('INSUFFICIENT_STOCK')
+  return updated.filter((batch) => batch.quantity > 0)
+}
+
 export function InventoryProvider({ children }: PropsWithChildren) {
   const [state, setState] = useState<InventoryState>(readState)
   const [loading, setLoading] = useState(!isDemo)
   const [userId, setUserId] = useState<string | null>(null)
   const [communityId, setCommunityId] = useState<string | null>(null)
   const [membershipRole, setMembershipRole] = useState<'MEMBER' | 'ADMIN' | null>(null)
+  const [categories, setCategories] = useState<string[]>(isDemo ? ['Süßigkeiten', 'Salzige Snacks', 'Getränke', 'Gebäck', 'Sonstiges'] : [])
   const [error, setError] = useState<string>()
 
   const loadCommunity = useCallback(async (targetCommunityId: string) => {
     if (!supabase) return
     const [categoriesResult, productsResult, batchesResult, packagesResult, movementsResult, requestsResult, proposalsResult] = await Promise.all([
-      supabase.from('categories').select('id,name').eq('community_id', targetCommunityId),
+      supabase.from('categories').select('id,name').eq('community_id', targetCommunityId).eq('is_active', true),
       supabase.from('products').select('id,category_id,sku,name,description,brand,tracking_method,package_capacity,unit_of_measure,minimum_sealed_stock,allergen_information,is_active')
         .eq('community_id', targetCommunityId).eq('is_active', true).order('name'),
-      supabase.from('stock_batches').select('product_id,remaining_sealed_quantity').eq('community_id', targetCommunityId),
+      supabase.from('stock_batches').select('id,product_id,remaining_sealed_quantity,package_capacity_snapshot,best_before_date').eq('community_id', targetCommunityId).order('best_before_date', { nullsFirst: false }).order('received_at'),
       supabase.from('opened_packages').select('id,community_id,product_id,source_batch_id,package_code,initial_quantity,remaining_quantity,tracking_method_snapshot,unit_of_measure_snapshot,status,best_before_date,opened_at,recommended_use_by,closed_at,updated_at,version')
         .eq('community_id', targetCommunityId).order('opened_at'),
       supabase.from('stock_movements').select('id,community_id,product_id,stock_batch_id,opened_package_id,transaction_group_id,movement_type,quantity,unit_of_measure,package_capacity_snapshot,quantity_before,quantity_after,reason,notes,reverses_movement_id,created_at')
@@ -83,17 +103,24 @@ export function InventoryProvider({ children }: PropsWithChildren) {
 
     const requestIds = (requestsResult.data ?? []).map((request) => request.id)
     const votesResult = requestIds.length
-      ? await supabase.from('snack_request_votes').select('request_id').in('request_id', requestIds)
+      ? await supabase.rpc('request_vote_summary', { p_community_id: targetCommunityId })
       : { data: [], error: null }
     if (votesResult.error) throw readableError(votesResult.error)
 
     const categoryNames = new Map((categoriesResult.data ?? []).map((row) => [row.id, row.name]))
+    setCategories((categoriesResult.data ?? []).map((row) => row.name))
     const sealedByProduct = new Map<string, number>()
     for (const batch of batchesResult.data ?? []) {
       sealedByProduct.set(batch.product_id, (sealedByProduct.get(batch.product_id) ?? 0) + batch.remaining_sealed_quantity)
     }
     const products = (productsResult.data ?? []).map((row) =>
-      productFromRow(row, categoryNames, sealedByProduct.get(row.id) ?? 0),
+      ({
+        ...productFromRow(row, categoryNames, sealedByProduct.get(row.id) ?? 0),
+        sealedBatches: (batchesResult.data ?? []).filter((batch) => batch.product_id === row.id && batch.remaining_sealed_quantity > 0).map((batch) => ({
+          id: batch.id, quantity: batch.remaining_sealed_quantity, capacity: Number(batch.package_capacity_snapshot),
+          bestBefore: batch.best_before_date ?? undefined,
+        })),
+      }),
     )
     const packages = (packagesResult.data ?? []).map((row) => ({
       id: row.id,
@@ -118,12 +145,15 @@ export function InventoryProvider({ children }: PropsWithChildren) {
       createdAt: row.created_at,
       note: row.reason ?? row.notes ?? undefined,
     }))
-    const votesByRequest = new Map<string, number>()
-    for (const vote of votesResult.data ?? []) votesByRequest.set(vote.request_id, (votesByRequest.get(vote.request_id) ?? 0) + 1)
+    const votesByRequest = new Map<string, { upvotes: number; downvotes: number; my_vote: number | null }>(
+      (votesResult.data ?? []).map((vote: { request_id: string; upvotes: number; downvotes: number; my_vote: number | null }) => [vote.request_id, vote]),
+    )
     const requests = (requestsResult.data ?? []).map((row) => ({
       id: row.id,
       name: row.requested_name,
-      votes: votesByRequest.get(row.id) ?? 0,
+      votes: Number(votesByRequest.get(row.id)?.upvotes ?? 0),
+      downvotes: Number(votesByRequest.get(row.id)?.downvotes ?? 0),
+      myVote: votesByRequest.get(row.id)?.my_vote === 1 ? 1 as const : votesByRequest.get(row.id)?.my_vote === -1 ? -1 as const : null,
       status: row.status === 'OPEN' ? 'OPEN' as const : row.status === 'PLANNED' ? 'PLANNED' as const : 'FULFILLED' as const,
       createdAt: row.created_at,
     }))
@@ -139,10 +169,10 @@ export function InventoryProvider({ children }: PropsWithChildren) {
     setState({ products, packages, movements, requests, proposals })
   }, [])
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (background = false) => {
     if (isDemo) return
     if (!supabase) throw new Error('Supabase is not configured.')
-    setLoading(true)
+    if (!background) setLoading(true)
     setError(undefined)
     try {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
@@ -177,7 +207,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
       setError(normalized.message)
       throw normalized
     } finally {
-      setLoading(false)
+      if (!background) setLoading(false)
     }
   }, [loadCommunity])
 
@@ -285,7 +315,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
       if (!Number.isInteger(amount) || amount < 1 || amount > product.sealed) throw new Error('INSUFFICIENT_STOCK')
       update((current) => ({
         ...current,
-        products: current.products.map((item) => item.id === product.id ? { ...item, sealed: item.sealed - amount } : item),
+        products: current.products.map((item) => item.id === product.id ? { ...item, sealed: item.sealed - amount, sealedBatches: takeDemoBatches(item, amount) } : item),
         movements: [recordMovement(current, product, 'WHOLE_PACKAGE_CONSUMPTION', amount), ...current.movements],
       }))
       return
@@ -322,7 +352,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
     if (product.sealed < quantity) throw new Error('INSUFFICIENT_STOCK')
     update((current) => ({
       ...current,
-      products: current.products.map((item) => item.id === product.id ? { ...item, sealed: item.sealed - quantity } : item),
+      products: current.products.map((item) => item.id === product.id ? { ...item, sealed: item.sealed - quantity, sealedBatches: takeDemoBatches(item, quantity) } : item),
       movements: [{
         ...recordMovement(current, product, 'WHOLE_PACKAGE_CONSUMPTION', quantity * product.packageCapacity),
         unit: product.unit,
@@ -330,25 +360,27 @@ export function InventoryProvider({ children }: PropsWithChildren) {
     }))
   }, [communityId, refresh, update])
 
-  const openPackage = useCallback<InventoryActions['openPackage']>(async (product, consumeImmediately) => {
+  const openPackage = useCallback<InventoryActions['openPackage']>(async (product, consumeImmediately, batchId) => {
     if (!isDemo) {
       if (!supabase || !communityId) throw new Error('Redeem a community invitation before opening packages.')
       const result = consumeImmediately === undefined
         ? await supabase.rpc('open_package', {
-            p_community_id: communityId, p_product_id: product.id, p_idempotency_key: crypto.randomUUID(), p_batch_id: null,
+            p_community_id: communityId, p_product_id: product.id, p_idempotency_key: crypto.randomUUID(), p_batch_id: batchId ?? null,
           })
         : await supabase.rpc('open_and_consume_package', {
             p_community_id: communityId, p_product_id: product.id, p_quantity: consumeImmediately,
-            p_idempotency_key: crypto.randomUUID(), p_batch_id: null,
+            p_idempotency_key: crypto.randomUUID(), p_batch_id: batchId ?? null,
           })
       if (result.error) throw readableError(result.error)
       await refresh()
       return
     }
     if (!Number.isInteger(product.sealed) || product.sealed < 1) throw new Error('INSUFFICIENT_STOCK')
+    const batch = product.sealedBatches?.find((item) => item.id === batchId) ?? (!batchId ? product.sealedBatches?.find((item) => item.quantity > 0) : undefined)
+    if (!batch || batch.quantity < 1) throw new Error('INSUFFICIENT_STOCK')
     if (consumeImmediately !== undefined && (product.trackingMethod === 'PERCENTAGE_BASED'
       ? (!Number.isInteger(consumeImmediately) || consumeImmediately < 0 || consumeImmediately >= 100)
-      : (consumeImmediately <= 0 || consumeImmediately >= product.packageCapacity))) {
+      : (consumeImmediately <= 0 || consumeImmediately > batch.capacity || (product.trackingMethod === 'PIECE_BASED' && !Number.isInteger(consumeImmediately))))) {
       throw new Error('Enter a valid partial consumption amount.')
     }
     update((current) => {
@@ -358,18 +390,18 @@ export function InventoryProvider({ children }: PropsWithChildren) {
       const code = `${product.name.replace(/[^A-Z]/gi, '').slice(0, 3).toUpperCase()}-${String(count).padStart(3, '0')}`
       const remaining = product.trackingMethod === 'PERCENTAGE_BASED'
         ? (consumeImmediately ?? 100)
-        : product.packageCapacity - (consumeImmediately ?? 0)
+        : batch.capacity - (consumeImmediately ?? 0)
       const packageRecord = {
-        id: crypto.randomUUID(), code, productId: product.id, initial: product.packageCapacity,
+        id: crypto.randomUUID(), code, productId: product.id, initial: batch.capacity,
         remaining, status: (remaining === 0 ? 'CONSUMED' : 'OPENED') as PackageStatus, openedAt: new Date().toISOString(),
       }
       return {
         ...current,
-        products: current.products.map((item) => item.id === product.id ? { ...item, sealed: item.sealed - 1 } : item),
+        products: current.products.map((item) => item.id === product.id ? { ...item, sealed: item.sealed - 1, sealedBatches: takeDemoBatches(item, 1, batch.id) } : item),
         packages: [packageRecord, ...current.packages],
         movements: [
           recordMovement(current, product, 'PACKAGE_OPENED', 1, packageRecord),
-          ...(consumeImmediately !== undefined ? [recordMovement(current, product, 'PARTIAL_CONSUMPTION', product.packageCapacity - remaining, packageRecord)] : []),
+          ...(consumeImmediately !== undefined ? [recordMovement(current, product, 'PARTIAL_CONSUMPTION', batch.capacity - remaining, packageRecord)] : []),
           ...current.movements,
         ],
       }
@@ -407,15 +439,21 @@ export function InventoryProvider({ children }: PropsWithChildren) {
 
   const receive = useCallback<InventoryActions['receive']>(async (productId, quantity, details) => {
     if (!Number.isInteger(quantity) || quantity <= 0) throw new Error('Enter a positive number of packages.')
+    const product = state.products.find((item) => item.id === productId)
+    if (!product) throw new Error('PRODUCT_NOT_FOUND')
+    const capacity = details?.packageCapacity ?? product.packageCapacity
+    if (!Number.isFinite(capacity) || capacity <= 0 || capacity > 999999999.999 || Math.abs(capacity * 1000 - Math.round(capacity * 1000)) > 1e-6
+      || (product.trackingMethod === 'PIECE_BASED' && !Number.isInteger(capacity))
+      || (product.trackingMethod === 'WHOLE_UNIT' && capacity !== 1) || (product.trackingMethod === 'PERCENTAGE_BASED' && capacity !== 100)) throw new Error('Invalid package contents.')
     if (!isDemo) {
       if (!supabase || !communityId) throw new Error('Redeem a community invitation before contributing.')
-      const result = await supabase.rpc('receive_stock', {
+      const result = await supabase.rpc('receive_stock_with_capacity', {
         p_community_id: communityId, p_product_id: productId, p_quantity: quantity,
         p_best_before: details?.bestBefore || null, p_idempotency_key: crypto.randomUUID(),
-        p_contributor_name: null, p_anonymous: true, p_notes: details?.notes || null,
+        p_contributor_name: null, p_anonymous: true, p_notes: details?.notes || null, p_package_capacity: capacity,
       })
       if (result.error) throw readableError(result.error)
-      await refresh()
+      await refresh(true)
       return
     }
     update((current) => {
@@ -423,11 +461,11 @@ export function InventoryProvider({ children }: PropsWithChildren) {
       if (!product) throw new Error('PRODUCT_NOT_FOUND')
       return {
         ...current,
-        products: current.products.map((item) => item.id === productId ? { ...item, sealed: item.sealed + quantity } : item),
+        products: current.products.map((item) => item.id === productId ? { ...item, sealed: item.sealed + quantity, sealedBatches: [...(item.sealedBatches ?? []), { id: crypto.randomUUID(), quantity, capacity, bestBefore: details?.bestBefore || undefined }] } : item),
         movements: [{ ...recordMovement(current, product, 'GOODS_RECEIPT', quantity), note: details?.notes || product.name }, ...current.movements],
       }
     })
-  }, [communityId, refresh, update])
+  }, [communityId, refresh, state.products, update])
 
   const addRequest = useCallback<InventoryActions['addRequest']>(async (name) => {
     const cleaned = name.trim()
@@ -447,49 +485,59 @@ export function InventoryProvider({ children }: PropsWithChildren) {
         throw new Error('A request for this snack is already open. Add your vote instead.')
       }
       const request: InventoryState['requests'][number] = {
-        id: crypto.randomUUID(), name: cleaned, votes: 1, status: 'OPEN', createdAt: new Date().toISOString(),
+        id: crypto.randomUUID(), name: cleaned, votes: 1, downvotes: 0, myVote: 1, status: 'OPEN', createdAt: new Date().toISOString(),
       }
       return { ...current, requests: [request, ...current.requests] }
     })
   }, [communityId, refresh, update])
 
-  const vote = useCallback<InventoryActions['vote']>(async (requestId) => {
+  const vote = useCallback<InventoryActions['vote']>(async (requestId, direction) => {
     if (!isDemo) {
       if (!supabase || !communityId) throw new Error('Redeem a community invitation before voting.')
-      const result = await supabase.rpc('toggle_request_vote', { p_community_id: communityId, p_request_id: requestId })
+      const result = await supabase.rpc('set_request_vote', { p_community_id: communityId, p_request_id: requestId, p_direction: direction })
       if (result.error) throw readableError(result.error)
-      await refresh()
+      await refresh(true)
       return
     }
     update((current) => ({
       ...current,
-      requests: current.requests.map((request) => request.id === requestId ? { ...request, votes: request.votes + 1 } : request),
+      requests: current.requests.map((request) => {
+        if (request.id !== requestId) return request
+        if (request.status !== 'OPEN') throw new Error('This request is not open for voting.')
+        const next = request.myVote === direction ? null : direction
+        return {
+          ...request,
+          votes: request.votes - (request.myVote === 1 ? 1 : 0) + (next === 1 ? 1 : 0),
+          downvotes: (request.downvotes ?? 0) - (request.myVote === -1 ? 1 : 0) + (next === -1 ? 1 : 0),
+          myVote: next,
+        }
+      }),
     }))
   }, [communityId, refresh, update])
 
   const addProduct = useCallback<InventoryActions['addProduct']>(async (draft, quantity) => {
     if (!draft.name.trim() || !Number.isInteger(quantity) || quantity < 1) throw new Error('Check the product name and package quantity.')
     if (!isDemo) {
-      if (!supabase || !communityId || membershipRole !== 'ADMIN') throw new Error('Administrator access is required.')
-      const result = await supabase.rpc('admin_create_product', {
+      if (!supabase || !communityId) throw new Error('An active community membership is required.')
+      const result = await supabase.rpc('member_create_product', {
         p_community_id: communityId, p_name: draft.name.trim(), p_brand: draft.brand || null,
         p_category_name: draft.category, p_tracking_method: draft.trackingMethod,
         p_package_capacity: draft.packageCapacity, p_unit_of_measure: draft.unit,
         p_quantity: quantity, p_minimum_sealed_stock: draft.minimum,
       })
       if (result.error) throw readableError(result.error)
-      await refresh()
+      await refresh(true)
       return
     }
     update((current) => {
-      const product: Product = { ...draft, id: crypto.randomUUID(), sealed: quantity, active: true }
+      const product: Product = { ...draft, id: crypto.randomUUID(), sealed: quantity, active: true, sealedBatches: [{ id: crypto.randomUUID(), quantity, capacity: draft.packageCapacity }] }
       return {
         ...current,
         products: [product, ...current.products],
         movements: [recordMovement(current, product, 'GOODS_RECEIPT', quantity), ...current.movements],
       }
     })
-  }, [communityId, membershipRole, refresh, update])
+  }, [communityId, refresh, update])
 
   const submitProposal = useCallback<InventoryActions['submitProposal']>(async (draft, quantity) => {
     if (!isDemo) {
@@ -530,18 +578,24 @@ export function InventoryProvider({ children }: PropsWithChildren) {
       })
       return {
         ...current,
-        products: current.products.map((product) => Number.isInteger(counts[product.id]) && counts[product.id] >= 0
-          ? { ...product, sealed: counts[product.id] }
-          : product),
+        products: current.products.map((product) => {
+          const counted = counts[product.id]
+          if (!Number.isInteger(counted) || counted < 0 || counted === product.sealed) return product
+          const difference = counted - product.sealed
+          const sealedBatches = difference < 0
+            ? takeDemoBatches(product, -difference)
+            : [...(product.sealedBatches ?? []), { id: crypto.randomUUID(), quantity: difference, capacity: product.packageCapacity }]
+          return { ...product, sealed: counted, sealedBatches }
+        }),
         movements: [...adjustments, ...current.movements],
       }
     })
   }, [update])
 
   const value = useMemo(() => ({
-    state, isDemo, loading, error, userId, communityId, membershipRole, startGuest, signInAdmin,
+    state, isDemo, loading, error, userId, communityId, membershipRole, categories, startGuest, signInAdmin,
     redeemInvitation, signOut, refresh, consume, consumeSealedPackages, openPackage, discardPackage, receive, addRequest, vote, addProduct, submitProposal, finalizeStocktake,
-  }), [state, loading, error, userId, communityId, membershipRole, startGuest, signInAdmin, redeemInvitation, signOut, refresh, consume, consumeSealedPackages, openPackage, discardPackage, receive, addRequest, vote, addProduct, submitProposal, finalizeStocktake])
+  }), [state, loading, error, userId, communityId, membershipRole, categories, startGuest, signInAdmin, redeemInvitation, signOut, refresh, consume, consumeSealedPackages, openPackage, discardPackage, receive, addRequest, vote, addProduct, submitProposal, finalizeStocktake])
 
   return <InventoryContext.Provider value={value}>{children}</InventoryContext.Provider>
 }
