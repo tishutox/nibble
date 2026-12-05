@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
@@ -15,6 +15,7 @@ import {
 } from 'recharts'
 import { useInventory } from '../data/store'
 import { detectLowStock, formatDateTime, formatQuantity, getInventorySnapshot, type Product } from '../domain/inventory'
+import { findPotentialDuplicateProducts } from '../domain/productDuplicates'
 import { productNameSchema } from '../domain/validation'
 import type { ProductIcon, ProductLabel } from '../domain/productVisuals'
 import { TurnstileChallenge } from './TurnstileChallenge'
@@ -206,9 +207,51 @@ function SnackHome() {
   </>
 }
 
+function useDialogAccessibility(dialogRef: { current: HTMLElement | null }, onClose: () => void) {
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const focusableElements = () => Array.from(dialog.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+    )).filter((element) => !element.hidden && !element.closest('details:not([open])'))
+    focusableElements()[0]?.focus()
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.target instanceof Element && event.target.closest('[role="dialog"]') !== dialog) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closeRef.current()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const elements = focusableElements()
+      const first = elements[0]
+      const last = elements[elements.length - 1]
+      if (!first || !last) return
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    dialog.addEventListener('keydown', handleKeyDown)
+    return () => {
+      dialog.removeEventListener('keydown', handleKeyDown)
+      previousFocus?.focus()
+    }
+  }, [dialogRef])
+}
+
 function ConsumeDialog({ product, onClose, onSuccess }: { product: Product; onClose: () => void; onSuccess: (message: string) => void }) {
   const { state, consume, consumeSealedPackages, openPackage, isDemo } = useInventory()
   const online = useOnlineStatus()
+  const { t } = useTranslation()
+  const dialogRef = useRef<HTMLElement>(null)
+  useDialogAccessibility(dialogRef, onClose)
   const inventory = getInventorySnapshot(product, state.packages)
   const [packageId, setPackageId] = useState(inventory.recommended?.id ?? '')
   const batches = product.sealedBatches?.filter((batch) => batch.quantity > 0) ?? []
@@ -256,30 +299,45 @@ function ConsumeDialog({ product, onClose, onSuccess }: { product: Product; onCl
   }
 
   const remaining = packageAvailable?.remaining ?? (selectedBatch?.capacity ?? 0)
+  const initial = packageAvailable?.initial ?? selectedBatch?.capacity ?? 0
   const percentage = product.trackingMethod === 'PERCENTAGE_BASED'
-  const maxAmount = percentage ? remaining - 1 : remaining
+  const maxAmount = percentage ? Math.max(0, remaining - 1) : remaining
+  const invalidAmount = product.trackingMethod === 'WHOLE_UNIT'
+    ? !Number.isInteger(amount) || amount < 1 || amount > product.sealed
+    : percentage
+      ? !Number.isInteger(amount) || amount < 0 || amount >= remaining
+      : !Number.isFinite(amount) || amount <= 0 || amount > remaining
+        || (product.trackingMethod === 'PIECE_BASED' && !Number.isInteger(amount))
+  const consumptionLabel = percentage
+    ? t('saveRemaining')
+    : product.trackingMethod === 'WHOLE_UNIT'
+      ? t('takeUnits', { count: amount, product: product.name })
+      : t('takeQuantity', { quantity: formatQuantity(amount, product.unit) })
   return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-    <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="consume-title">
+    <section ref={dialogRef} className="modal-card" role="dialog" aria-modal="true" aria-labelledby="consume-title">
       <button className="modal-close icon-button" onClick={onClose} aria-label="Close"><X size={19} /></button>
       <ProductGlyph product={product} large />
       <div className="modal-eyebrow">{product.category} · {product.brand}</div>
       <h2 id="consume-title">{product.name}</h2>
       <ProductLabels labels={product.labels} />
       <p className="small-hint">Labels sind ungeprüfte Community-Angaben; fehlende Labels sind keine Entwarnung. Bitte Verpackung prüfen.</p>
-      {!editingVisuals ? <button className="text-link visual-edit-toggle" type="button" onClick={() => setEditingVisuals(true)}>Bild, Icon und Labels bearbeiten</button>
-        : <EditProductVisuals product={product} onDone={() => setEditingVisuals(false)} />}
       {product.allergens && <p className="allergen-note"><AlertCircle size={15} /> Contains: {product.allergens}</p>}
       {(batches.some((batch) => batch.contributorName) || inventory.opened.some((item) => item.contributorName)) &&
+        <details className="secondary-details">
+          <summary>{t('contributionDetails')}</summary>
         <div className="info-box"><div><b>Mitgebracht von</b>
           {batches.filter((batch) => batch.contributorName).map((batch) => <div key={batch.id}>{batch.contributorName}: {batch.quantity} × {formatQuantity(batch.capacity, product.unit)} (geschlossen)</div>)}
           {inventory.opened.filter((item) => item.contributorName).map((item) => <div key={item.id}>{item.contributorName}: {item.code} (geöffnet)</div>)}
-        </div></div>}
-      {product.trackingMethod !== 'WHOLE_UNIT' && inventory.opened.length > 0 && <label className="field-label">Choose an opened package
+        </div>
+        </div>
+        </details>}
+      {product.trackingMethod !== 'WHOLE_UNIT' && inventory.opened.length > 1 && <label className="field-label">Choose an opened package
         <select value={packageId} onChange={(event) => { setPackageId(event.target.value); setAmount(percentage ? Math.max(0, (inventory.opened.find((item) => item.id === event.target.value)?.remaining ?? 1) - 25) : 1) }}>
           {inventory.opened.map((item) => <option key={item.id} value={item.id}>{item.code} · {formatQuantity(item.remaining, product.unit)} remaining</option>)}
         </select>
       </label>}
-      {product.trackingMethod !== 'WHOLE_UNIT' && batches.length > 0 && <label className="field-label">Geschlossene Packung zum Öffnen
+      {product.trackingMethod !== 'WHOLE_UNIT' && inventory.opened.length === 1 && <div className="selected-stock"><PackageCheck size={16} /><span>{packageAvailable?.code} · {formatQuantity(packageAvailable?.remaining ?? 0, product.unit)} remaining</span></div>}
+      {product.trackingMethod !== 'WHOLE_UNIT' && batches.length > 1 && <label className="field-label">Geschlossene Packung zum Öffnen
         <select value={batchId} onChange={(event) => setBatchId(event.target.value)}>
           {batches.map((batch) => <option key={batch.id} value={batch.id}>{formatQuantity(batch.capacity, product.unit)} pro Packung · {batch.quantity} verfügbar{batch.bestBefore ? ` · MHD ${batch.bestBefore}` : ''}</option>)}
         </select>
@@ -287,21 +345,44 @@ function ConsumeDialog({ product, onClose, onSuccess }: { product: Product; onCl
       {product.trackingMethod === 'WHOLE_UNIT' ? <div className="field-label">How many units?
         <NumberStepper value={amount} onChange={setAmount} min={1} max={product.sealed} />
       </div> : percentage ? <div className="field-label">How full will it be afterwards?
+        <div className="percentage-meter" role="img" aria-label={`Approximately ${amount}% selected as the new remaining level`}>
+          <span style={{ width: `${Math.min(100, amount)}%` }} />
+        </div>
+        <div className="percentage-summary" aria-live="polite">
+          <span>Currently about {remaining}% remains</span>
+          <b>Afterwards about {amount}% remains</b>
+          <span>Estimated consumption: {remaining - amount} percentage points</span>
+        </div>
         <div className="percentage-options">{[75, 50, 25, 10, 0].filter((value) => value < remaining).map((value) => <button type="button" className={`percentage-option ${amount === value ? 'chosen' : ''}`} key={value} onClick={() => setAmount(value)}>{value === 0 ? 'Empty' : `${value}%`}</button>)}</div>
-        <div className="small-hint">Currently about {remaining}% remains</div>
+        <label className="field-label">Set an estimate
+          <input type="range" min={0} max={maxAmount} step={1} value={amount} aria-valuetext={`About ${amount}% remaining`} onChange={(event) => setAmount(Math.max(0, Math.min(maxAmount, Number(event.target.value))))} />
+          <input type="number" min={0} max={maxAmount} step={1} value={amount} onChange={(event) => setAmount(Math.max(0, Math.min(maxAmount, Number(event.target.value))))} />
+        </label>
+        <div className="small-hint">Estimated, not an exact measurement.</div>
       </div> : <div className="field-label">How many {product.unit === 'g' ? 'grams' : 'pieces'}?
         <NumberStepper value={amount} onChange={setAmount} min={1} max={maxAmount} />
         <div className="small-hint">Afterwards {formatQuantity(Math.max(0, remaining - amount), product.unit)} remain</div>
+        {product.trackingMethod === 'PIECE_BASED' && initial <= 30 && <div className="piece-visual" role="img" aria-label={`${remaining} pieces available; ${amount} selected; ${initial - remaining} previously consumed`}>
+          {Array.from({ length: initial }, (_, index) => {
+            const previouslyConsumed = initial - remaining
+            const consumed = index < previouslyConsumed
+            const selected = index >= previouslyConsumed && index < previouslyConsumed + amount
+            return <span key={index} className={consumed ? 'piece-consumed' : selected ? 'piece-selected' : 'piece-available'} />
+          })}
+        </div>}
       </div>}
       {product.trackingMethod !== 'WHOLE_UNIT' && !inventory.opened.length && product.sealed > 0 &&
         <div className="info-box"><PackageCheck size={17} />Opening a package and recording this amount together.</div>}
       {!isDemo && !online && <div className="inline-error" role="status"><WifiOff size={16} />Offline — inventory changes are disabled. Reconnect to continue.</div>}
-      {!isDemo && <div className="info-box"><Shield size={17} />This change requires an authorized community session.</div>}
       {error && <div className="inline-error" role="alert">{error}</div>}
-      {product.trackingMethod !== 'WHOLE_UNIT' && product.sealed > 0 && <><button className="button button-quiet button-wide" disabled={busy || wholePackageBusy || openBusy || (!isDemo && !online)} onClick={() => void consumeSealed()}>{wholePackageBusy ? 'Saving…' : 'Consume a whole sealed package unopened'}</button><button className="button button-quiet button-wide" disabled={busy || wholePackageBusy || openBusy || (!isDemo && !online)} onClick={() => void openSealed()}>{openBusy ? 'Opening…' : 'Open a sealed package without consuming'}</button></>}
+      {product.trackingMethod !== 'WHOLE_UNIT' && product.sealed > 0 && <details className="secondary-details"><summary>{t('otherPackageActions')}</summary><button className="button button-quiet button-wide" disabled={busy || wholePackageBusy || openBusy || (!isDemo && !online)} onClick={() => void consumeSealed()}>{wholePackageBusy ? 'Saving…' : 'Consume a whole sealed package unopened'}</button><button className="button button-quiet button-wide" disabled={busy || wholePackageBusy || openBusy || (!isDemo && !online)} onClick={() => void openSealed()}>{openBusy ? 'Opening…' : 'Open a sealed package without consuming'}</button></details>}
       {packageAvailable && <button className="button button-danger button-wide" disabled={!isDemo && !online} onClick={() => setDiscardOpen(true)}><Trash2 size={16} />Report this package as unsuitable</button>}
       {!editingVisuals && <DeleteProductButton product={product} onDeleted={() => onSuccess(`${product.name} wurde gelöscht.`)} />}
-      <div className="modal-actions"><button className="button button-quiet" onClick={onClose}>Cancel</button><button className="button button-primary" disabled={busy || (!isDemo && !online) || (!product.sealed && !inventory.opened.length)} onClick={() => void submit()}>{busy ? 'Saving…' : percentage ? 'Save remaining' : 'Confirm taking'} <ArrowRight size={16} /></button></div>
+      <details className="secondary-details"><summary>{t('productDetailsAndCustomization')}</summary>
+        {!editingVisuals ? <button className="text-link visual-edit-toggle" type="button" onClick={() => setEditingVisuals(true)}>Bild, Icon und Labels bearbeiten</button>
+          : <EditProductVisuals product={product} onDone={() => setEditingVisuals(false)} />}
+      </details>
+      <div className="modal-actions"><button className="button button-quiet" onClick={onClose}>Cancel</button><button className="button button-primary" disabled={busy || (!isDemo && !online) || (!product.sealed && !inventory.opened.length) || invalidAmount} onClick={() => void submit()}>{busy ? 'Saving…' : consumptionLabel} <ArrowRight size={16} /></button></div>
     </section>
     {discardOpen && packageAvailable && <DiscardDialog packageId={packageAvailable.id} onClose={() => setDiscardOpen(false)} onDone={() => onSuccess(`${packageAvailable.code} recorded as food waste.`)} />}
   </div>
@@ -363,8 +444,9 @@ function NumberStepper({ value, onChange, min, max }: { value: number; onChange:
 function RestockPage() {
   const { state, receive, addProduct, isDemo, categories: availableCategories } = useInventory()
   const online = useOnlineStatus()
+  const [searchParams] = useSearchParams()
   const [mode, setMode] = useState<'existing' | 'new'>('existing')
-  const [productId, setProductId] = useState(state.products[0]?.id ?? '')
+  const [productId, setProductId] = useState(searchParams.get('productId') ?? state.products[0]?.id ?? '')
   const [quantity, setQuantity] = useState(1)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -380,6 +462,8 @@ function RestockPage() {
   const [labels, setLabels] = useState<ProductLabel[]>([])
   const selectedProduct = state.products.find((product) => product.id === productId)
   const proposalForm = useForm<{ name: string }>({ resolver: zodResolver(productNameSchema) })
+  const proposedName = proposalForm.watch('name')
+  const duplicateProducts = findPotentialDuplicateProducts(proposedName ?? '', '', state.products)
 
   async function submitExisting(event: FormEvent) {
     event.preventDefault(); setError(''); setMessage(''); setSaving(true)
@@ -421,6 +505,20 @@ function RestockPage() {
         <h2>Produkt hinzufügen</h2><p>Das Produkt und die mitgebrachten Packungen sind sofort verfügbar.</p>
         <label className="field-label">Produktname<input {...proposalForm.register('name')} placeholder="z. B. Salzbrezeln" aria-invalid={Boolean(proposalForm.formState.errors.name)} /></label>
         {proposalForm.formState.errors.name && <div className="inline-error" role="alert">{proposalForm.formState.errors.name.message}</div>}
+        {duplicateProducts.length > 0 && <div className="info-box duplicate-notice"><div><b>Ein ähnliches Produkt existiert bereits.</b>
+          {duplicateProducts.map((product) => <div className="duplicate-candidate" key={product.id}>
+            <span>{product.name}{product.brand ? ` · ${product.brand}` : ''}</span>
+            <Link to={`/snacks/${product.id}`}>Vorhandenes Produkt ansehen</Link>
+            <button type="button" className="text-link" onClick={() => {
+              setProductId(product.id)
+              setReceiveCapacity(product.packageCapacity)
+              setMode('existing')
+              proposalForm.reset()
+              setError('')
+              setMessage('')
+            }}>Bestand ergänzen</button>
+          </div>)}
+        </div></div>}
         <label className="field-label">Kategorie<select required value={category} onChange={(event) => setCategory(event.target.value)}><option value="" disabled>Kategorie wählen</option>{availableCategories.map((item) => <option key={item}>{item}</option>)}</select></label>
         <VisualFields icon={icon} labels={labels} onIconChange={setIcon} onLabelsChange={setLabels} />
         <label className="field-label">Tracking-Methode<select value={tracking} onChange={(event) => { const next = event.target.value as Product['trackingMethod']; setTracking(next); setCapacity(next === 'WEIGHT_BASED' ? 200 : 15) }}><option value="PIECE_BASED">Stückbasiert</option><option value="PERCENTAGE_BASED">Prozentbasiert</option><option value="WEIGHT_BASED">Gewichtsbasiert</option><option value="WHOLE_UNIT">Einzelartikel</option></select></label>
@@ -430,7 +528,7 @@ function RestockPage() {
         <p className="small-hint">Der Name ist für alle Community-Mitglieder sichtbar. Leer lassen, um keinen Namen anzuzeigen.</p>
         {!isDemo && <div className="info-box"><Shield size={17} />Eine aktive Community-Mitgliedschaft ist erforderlich.</div>}
         {message && <div className="success-box"><Check size={16} />{message}</div>}{error && <div role="alert" className="inline-error">{error}</div>}
-        <button className="button button-primary" type="submit" disabled={saving || (!isDemo && !online)}>Produkt hinzufügen <ArrowRight size={16} /></button>
+        <button className="button button-primary" type="submit" disabled={saving || (!isDemo && !online)}>{duplicateProducts.length ? 'Trotzdem neues Produkt anlegen' : 'Produkt hinzufügen'} <ArrowRight size={16} /></button>
       </form>}
     </div>
   </>
@@ -496,6 +594,7 @@ function WishesPage() {
 
 function SettingsPage() {
   const { t, i18n } = useTranslation()
+  const { isDemo, communityName, membershipRole } = useInventory()
   const [theme, setTheme] = useState(localStorage.getItem('voidventory:theme') || 'dark')
   const [showInstallTips, setShowInstallTips] = useState(false)
   useEffect(() => {
@@ -520,15 +619,22 @@ function SettingsPage() {
     localStorage.setItem('voidventory:locale', value)
     void i18n.changeLanguage(value)
   }
+  const membershipStatus = isDemo
+    ? t('demoSession')
+    : membershipRole === 'ADMIN'
+      ? t('administrator')
+      : membershipRole === 'MEMBER'
+        ? t('member')
+        : t('membershipUnavailable')
   return <>
-    <PageTitle eyebrow="PREFERENCES" title={t('settings')} description="Passe nibble[] an deine Bedürfnisse an." />
+    <PageTitle eyebrow={t('preferences')} title={t('settings')} description={t('settingsDescription')} />
     <div className="settings-list">
-      <section className="setting-item"><div className="setting-icon"><Sun size={18} /></div><div><b>Darstellung</b><span>Wähle dein bevorzugtes Erscheinungsbild.</span></div><select value={theme} onChange={(event) => changeTheme(event.target.value)}><option value="dark">Dunkel</option><option value="light">Hell</option><option value="system">System</option></select></section>
-      <section className="setting-item"><div className="setting-icon">文</div><div><b>Sprache</b><span>Sprache der Benutzeroberfläche.</span></div><select value={i18n.language.startsWith('en') ? 'en' : 'de'} onChange={(event) => changeLocale(event.target.value)}><option value="de">Deutsch</option><option value="en">English</option></select></section>
-      <section className="setting-item"><div className="setting-icon"><Download size={18} /></div><div><b>App installieren</b><span>Zum Startbildschirm hinzufügen und schneller öffnen.</span>{showInstallTips && <small className="install-tips">iOS: Safari → Teilen → Zum Home-Bildschirm. Andere Browser: Menü öffnen und „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.</small>}</div><button className="button button-quiet" onClick={() => setShowInstallTips((value) => !value)}>{showInstallTips ? 'Schließen' : 'Installationshilfe'}</button></section>
-      <section className="setting-item"><div className="setting-icon"><Shield size={18} /></div><div><b>Community</b><span>nibble[]<br />Mitgliedsstatus: Demo session</span></div><Link className="button button-quiet" to="/admin/login">Management öffnen</Link></section>
-      <section className="setting-item"><div className="setting-icon"><CircleHelp size={18} /></div><div><b>Über nibble[]</b><span>Community-powered snack management · v0.1.0</span></div><a className="button button-quiet" href="https://github.com/" target="_blank" rel="noreferrer">GitHub <ExternalLink size={14} /></a></section>
-      <section className="setting-item danger-setting"><div className="setting-icon"><Trash2 size={18} /></div><div><b>Lokale Demo-Daten löschen</b><span>Nur Daten dieses Browsers werden zurückgesetzt.</span></div><button className="button button-danger" onClick={() => { localStorage.removeItem('voidventory:demo:v1'); window.location.reload() }}>Zurücksetzen</button></section>
+      <section className="setting-item"><div className="setting-icon"><Sun size={18} /></div><div><b>{t('appearance')}</b><span>{t('appearanceDescription')}</span></div><select value={theme} onChange={(event) => changeTheme(event.target.value)}><option value="dark">{t('dark')}</option><option value="light">{t('light')}</option><option value="system">{t('system')}</option></select></section>
+      <section className="setting-item"><div className="setting-icon">文</div><div><b>{t('language')}</b><span>{t('languageDescription')}</span></div><select value={i18n.language.startsWith('en') ? 'en' : 'de'} onChange={(event) => changeLocale(event.target.value)}><option value="de">Deutsch</option><option value="en">English</option></select></section>
+      <section className="setting-item"><div className="setting-icon"><Download size={18} /></div><div><b>{t('installApp')}</b><span>{t('installAppDescription')}</span>{showInstallTips && <small className="install-tips">{t('installInstructions')}</small>}</div><button className="button button-quiet" onClick={() => setShowInstallTips((value) => !value)}>{showInstallTips ? t('close') : t('installationHelp')}</button></section>
+      <section className="setting-item"><div className="setting-icon"><Shield size={18} /></div><div><b>{t('community')}</b><span>{communityName ?? (isDemo ? t('demoCommunity') : t('communityUnavailable'))}<br />{t('membershipStatus')}: {membershipStatus}</span></div><Link className="button button-quiet" to="/admin/login">{t('openManagement')}</Link></section>
+      <section className="setting-item"><div className="setting-icon"><CircleHelp size={18} /></div><div><b>{t('aboutNibble')}</b><span>Community-powered snack management · v0.1.0</span></div><a className="button button-quiet" href="https://github.com/tishutox/nibble" target="_blank" rel="noreferrer">{t('github')} <ExternalLink size={14} /></a></section>
+      {isDemo && <section className="setting-item danger-setting"><div className="setting-icon"><Trash2 size={18} /></div><div><b>{t('resetDemoData')}</b><span>{t('resetDemoDataDescription')}</span></div><button className="button button-danger" onClick={() => { localStorage.removeItem('voidventory:demo:v1'); window.location.reload() }}>{t('reset')}</button></section>}
     </div>
   </>
 }
@@ -596,6 +702,7 @@ function AdminProductsPage() {
   const [icon, setIcon] = useState<ProductIcon>()
   const [labels, setLabels] = useState<ProductLabel[]>([])
   const [error, setError] = useState('')
+  const duplicateProducts = findPotentialDuplicateProducts(name, '', state.products)
   async function submit(event: FormEvent) {
     event.preventDefault(); setError('')
     const unit = tracking === 'WHOLE_UNIT' ? 'unit' : tracking === 'WEIGHT_BASED' ? 'g' : tracking === 'PERCENTAGE_BASED' ? 'percent' : 'pieces'
@@ -614,7 +721,7 @@ function AdminProductsPage() {
   const products = state.products.filter((item) => `${item.name} ${item.brand}`.toLowerCase().includes(filter.toLowerCase()))
   return <>
     <PageTitle eyebrow="INVENTORY MASTER DATA" title="Products" description={`${state.products.length} products in your catalog.`} action={<button className="button button-primary" onClick={() => setShowForm((value) => !value)}><Plus size={17} />New product</button>} />
-    {showForm && <form className="inline-form" onSubmit={submit}><label className="field-label">Product name<input required value={name} onChange={(event) => setName(event.target.value)} /></label><label className="field-label">Category<select required value={category} onChange={(event) => setCategory(event.target.value)}><option value="" disabled>Choose a category</option>{availableCategories.map((item) => <option key={item}>{item}</option>)}</select></label><label className="field-label">Tracking method<select value={tracking} onChange={(event) => setTracking(event.target.value as Product['trackingMethod'])}><option value="PIECE_BASED">Piece based</option><option value="PERCENTAGE_BASED">Percentage based</option><option value="WEIGHT_BASED">Weight based</option><option value="WHOLE_UNIT">Whole unit</option></select></label><label className="field-label">Initial packages<NumberStepper value={quantity} onChange={setQuantity} min={1} max={100} /></label><VisualFields icon={icon} labels={labels} onIconChange={setIcon} onLabelsChange={setLabels} /><button className="button button-primary">Create product</button>{error && <span className="inline-error">{error}</span>}</form>}
+    {showForm && <form className="inline-form" onSubmit={submit}><label className="field-label">Product name<input required value={name} onChange={(event) => setName(event.target.value)} /></label>{duplicateProducts.length > 0 && <div className="info-box duplicate-notice"><div><b>A product with this name may already exist.</b>{duplicateProducts.map((product) => <div className="duplicate-candidate" key={product.id}><span>{product.name}{product.brand ? ` · ${product.brand}` : ''}</span><Link to={`/snacks/${product.id}`}>View existing product</Link><Link to={`/restock?productId=${encodeURIComponent(product.id)}`}>Add stock to existing</Link></div>)}</div></div>}<label className="field-label">Category<select required value={category} onChange={(event) => setCategory(event.target.value)}><option value="" disabled>Choose a category</option>{availableCategories.map((item) => <option key={item}>{item}</option>)}</select></label><label className="field-label">Tracking method<select value={tracking} onChange={(event) => setTracking(event.target.value as Product['trackingMethod'])}><option value="PIECE_BASED">Piece based</option><option value="PERCENTAGE_BASED">Percentage based</option><option value="WEIGHT_BASED">Weight based</option><option value="WHOLE_UNIT">Whole unit</option></select></label><label className="field-label">Initial packages<NumberStepper value={quantity} onChange={setQuantity} min={1} max={100} /></label><VisualFields icon={icon} labels={labels} onIconChange={setIcon} onLabelsChange={setLabels} /><button className="button button-primary">{duplicateProducts.length ? 'Create new product anyway' : 'Create product'}</button>{error && <span className="inline-error">{error}</span>}</form>}
     <div className="admin-toolbar"><label className="search-field"><Search size={17} /><input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Search products…" /></label><button className="button button-quiet" onClick={exportProducts}><Download size={16} />Export CSV</button></div>
     <InventoryTableProducts products={products} />
   </>

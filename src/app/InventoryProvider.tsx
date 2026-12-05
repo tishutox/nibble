@@ -82,6 +82,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
   const [loading, setLoading] = useState(!isDemo)
   const [userId, setUserId] = useState<string | null>(null)
   const [communityId, setCommunityId] = useState<string | null>(null)
+  const [communityName, setCommunityName] = useState<string | null>(null)
   const [membershipRole, setMembershipRole] = useState<'MEMBER' | 'ADMIN' | null>(null)
   const [categories, setCategories] = useState<string[]>(isDemo ? ['Süßigkeiten', 'Salzige Snacks', 'Getränke', 'Gebäck', 'Sonstiges'] : [])
   const [error, setError] = useState<string>()
@@ -189,6 +190,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
       setUserId(currentUserId)
       if (!currentUserId) {
         setCommunityId(null)
+        setCommunityName(null)
         setMembershipRole(null)
         setState(emptyState)
         return
@@ -203,11 +205,21 @@ export function InventoryProvider({ children }: PropsWithChildren) {
       if (membershipError) throw membershipError
       if (!membership) {
         setCommunityId(null)
+        setCommunityName(null)
         setMembershipRole(null)
         setState(emptyState)
         return
       }
+      const { data: community, error: communityError } = await supabase
+        .from('communities')
+        .select('name')
+        .eq('id', membership.community_id)
+        .eq('is_active', true)
+        .maybeSingle()
+      if (communityError) throw readableError(communityError)
+      if (!community) throw new Error('The active community could not be loaded.')
       setCommunityId(membership.community_id)
+      setCommunityName(community.name)
       setMembershipRole(membership.role)
       await loadCommunity(membership.community_id)
     } catch (cause) {
@@ -290,6 +302,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
     if (authError) throw readableError(authError)
     setUserId(null)
     setCommunityId(null)
+    setCommunityName(null)
     setMembershipRole(null)
     setState(emptyState)
   }, [])
@@ -670,9 +683,9 @@ export function InventoryProvider({ children }: PropsWithChildren) {
   }, [update])
 
   const value = useMemo(() => ({
-    state, isDemo, loading, error, userId, communityId, membershipRole, categories, startGuest, signInAdmin,
+    state, isDemo, loading, error, userId, communityId, communityName, membershipRole, categories, startGuest, signInAdmin,
     redeemInvitation, signOut, refresh, consume, consumeSealedPackages, openPackage, discardPackage, receive, addRequest, vote, addProduct, updateProductVisuals, updateProductImage, deleteProduct, submitProposal, finalizeStocktake,
-  }), [state, loading, error, userId, communityId, membershipRole, categories, startGuest, signInAdmin, redeemInvitation, signOut, refresh, consume, consumeSealedPackages, openPackage, discardPackage, receive, addRequest, vote, addProduct, updateProductVisuals, updateProductImage, deleteProduct, submitProposal, finalizeStocktake])
+  }), [state, loading, error, userId, communityId, communityName, membershipRole, categories, startGuest, signInAdmin, redeemInvitation, signOut, refresh, consume, consumeSealedPackages, openPackage, discardPackage, receive, addRequest, vote, addProduct, updateProductVisuals, updateProductImage, deleteProduct, submitProposal, finalizeStocktake])
 
   return <InventoryContext.Provider value={value}>{children}</InventoryContext.Provider>
 }

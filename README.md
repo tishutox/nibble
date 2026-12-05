@@ -10,6 +10,7 @@ Community-powered snack management for shared snack shelves and volunteer-run sp
 - Four tracking methods: whole units, countable pieces, estimated percentage and grams.
 - Member-created products without moderation, batch-specific package sizes, package opening, receipts, snack requests and up/down voting.
 - Optional product icons and community-entered ingredient/dietary labels; active members can also edit them on existing products.
+- Product creation warns about exact normalized name matches and offers to reuse the existing product without blocking intentional variants.
 - Management routes for live inventory overview, products, open packages, movements, stocktakes and analytics.
 - Explicit development demo mode with isolated browser storage; production does not silently load demo data.
 - German-default locale, English option, dark/light theme, hash routing and an installable PWA shell.
@@ -140,7 +141,7 @@ The CI workflow runs on pull requests. The deploy workflow validates pushes to t
 
 1. In repository Settings → Pages, select **GitHub Actions** as the source.
 2. Add repository Actions variables `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_CAPTCHA_SITE_KEY` for the production project.
-3. The workflow sets `VITE_APP_BASE_PATH` to the project subdirectory. For a custom domain or root host, change it to `/` and configure the domain in GitHub Pages. It publishes the isolated demo when any required Supabase or CAPTCHA variable is missing; configure all three to deploy the connected production app.
+3. The workflow sets `VITE_APP_BASE_PATH` to the project subdirectory and always builds in production mode. For a custom domain or root host, change the base path to `/` and configure the domain in GitHub Pages. If Supabase configuration is missing, the deployed app shows a setup error rather than falling back to demo data.
 4. Verify the deployed `/#/` route, `/#/admin/login`, manifest and service-worker scope.
 
 Do not configure the service-role key as a repository variable or secret for this frontend. Database migrations are applied separately and are never run by the deployment workflow.

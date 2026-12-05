@@ -9,6 +9,7 @@ export interface InventoryActions {
   error?: string
   userId: string | null
   communityId: string | null
+  communityName: string | null
   membershipRole: 'MEMBER' | 'ADMIN' | null
   categories: string[]
   startGuest: (captchaToken: string) => Promise<void>

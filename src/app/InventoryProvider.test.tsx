@@ -72,7 +72,9 @@ it('loads vote totals and the current vote without exposing voter identities', a
       eq: vi.fn(),
       order: vi.fn(),
       limit: vi.fn(),
-      maybeSingle: vi.fn().mockResolvedValue({ data: { community_id: 'community-id', role: 'ADMIN' }, error: null }),
+      maybeSingle: vi.fn().mockResolvedValue(table === 'memberships'
+        ? { data: { community_id: 'community-id', role: 'ADMIN' }, error: null }
+        : { data: { name: 'Test Community' }, error: null }),
       then: Promise.resolve(result).then.bind(Promise.resolve(result)),
     }
     query.select.mockReturnValue(query)
@@ -88,6 +90,8 @@ it('loads vote totals and the current vote without exposing voter identities', a
   const { result } = renderHook(() => useInventory(), { wrapper })
   await waitFor(() => expect(result.current.loading).toBe(false))
   expect(result.current.error).toBeUndefined()
+  expect(result.current.communityName).toBe('Test Community')
+  expect(result.current.membershipRole).toBe('ADMIN')
   expect(rpc).toHaveBeenCalledWith('request_vote_summary', { p_community_id: 'community-id' })
   expect(result.current.state.requests[0].votes).toBe(2)
   expect(result.current.state.requests[0].downvotes).toBe(1)
