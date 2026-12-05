@@ -1,0 +1,54 @@
+import { createContext, useContext } from 'react'
+import type { InventoryState, Movement, OpenPackage, Product } from '../domain/inventory'
+
+export interface InventoryActions {
+  state: InventoryState
+  isDemo: boolean
+  loading: boolean
+  error?: string
+  userId: string | null
+  communityId: string | null
+  membershipRole: 'MEMBER' | 'ADMIN' | null
+  startGuest: () => Promise<void>
+  signInAdmin: (email: string, password: string) => Promise<void>
+  redeemInvitation: (code: string, displayName?: string) => Promise<void>
+  signOut: () => Promise<void>
+  refresh: () => Promise<void>
+  consume: (product: Product, packageId: string | undefined, quantity: number) => Promise<void>
+  consumeSealedPackages: (product: Product, quantity: number) => Promise<void>
+  openPackage: (product: Product, consumeImmediately?: number) => Promise<void>
+  discardPackage: (packageId: string, reason: string) => Promise<void>
+  receive: (productId: string, quantity: number, details?: { bestBefore?: string; notes?: string }) => Promise<void>
+  addRequest: (name: string) => Promise<void>
+  vote: (requestId: string) => Promise<void>
+  addProduct: (product: Omit<Product, 'id' | 'sealed' | 'active'>, quantity: number) => Promise<void>
+  submitProposal: (product: Omit<Product, 'id' | 'sealed' | 'active'>, quantity: number) => Promise<void>
+  finalizeStocktake: (counts: Record<string, number>) => Promise<void>
+}
+
+export const InventoryContext = createContext<InventoryActions | null>(null)
+
+export function useInventory(): InventoryActions {
+  const context = useContext(InventoryContext)
+  if (!context) throw new Error('useInventory must be used inside InventoryProvider')
+  return context
+}
+
+export function recordMovement(
+  state: InventoryState,
+  product: Product,
+  type: Movement['type'],
+  quantity: number,
+  packageInfo?: OpenPackage,
+): Movement {
+  return {
+    id: crypto.randomUUID(),
+    productId: product.id,
+    type,
+    quantity,
+    unit: type === 'PACKAGE_OPENED' || type === 'WHOLE_PACKAGE_CONSUMPTION' ? 'unit' : product.unit,
+    packageCode: packageInfo?.code,
+    createdAt: new Date().toISOString(),
+    note: state.products.find((item) => item.id === product.id)?.name,
+  }
+}

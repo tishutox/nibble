@@ -1,0 +1,32 @@
+# Database and migrations
+
+Apply migrations separately from frontend deployment. The first migration defines communities, memberships, hashed invitations, categories, products, sealed stock batches, opened packages, the movement ledger, contributions, requests/votes, proposals, stocktakes and community settings.
+
+## Important invariants
+
+- Sealed stock is the sum of `stock_batches.remaining_sealed_quantity`; there is no duplicate editable stock counter.
+- Each opened package records its source batch, initial and remaining quantities, unit/tracking snapshots, version and lifecycle.
+- Package capacity, movement quantity and package count remain distinct. All movement rows retain unit and capacity.
+- Tracking/capacity changes are rejected while sealed or opened inventory exists.
+- Stock movement rows are append-only.
+- Mutations identify the actor with `auth.uid()`, verify membership, lock records and use transaction-scoped UUID idempotency.
+- Opened package consumption rejects stale versions and records quantities under the selected measurement method.
+- FEFO selects batches with a best-before date first, then FIFO.
+
+## Implemented RPCs
+
+`redeem_invitation_code`, `receive_stock`, `open_package`, `open_and_consume_package`, `consume_package`, `consume_whole_units`, `consume_whole_packages`, `discard_opened_package`, `create_snack_request`, `toggle_request_vote`, `submit_product_proposal`, and `admin_create_product`.
+
+All security-definer RPCs use a fixed `search_path`, fully qualified application tables and explicit membership/role checks. Execution is revoked from `PUBLIC` and `anon`, then granted to `authenticated`. Direct application writes to protected tables are not granted.
+
+## Local development
+
+```sh
+supabase start
+supabase db reset
+supabase test db
+```
+
+`supabase/seed.sql` is for local development only. It must not be used as a deployment migration or against production. The seed uses deliberately fictional package capacities.
+
+The current migration does not yet include every planned business function: transaction reversal, admin corrections, sealed-stock disposal, stocktake creation/finalization, product proposal approval, full settings management and all concurrency scenarios remain future work.

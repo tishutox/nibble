@@ -1,0 +1,51 @@
+-- Development-only sample community. Never run this seed against production.
+insert into public.communities (id, name, slug, timezone, default_locale)
+values ('10000000-0000-4000-8000-000000000001', 'VOID — Fachschaft Informatik', 'void-informatik', 'Europe/Berlin', 'de')
+on conflict (id) do nothing;
+
+insert into public.community_settings (community_id, display_name)
+values ('10000000-0000-4000-8000-000000000001', 'VOID — Fachschaft Informatik')
+on conflict (community_id) do nothing;
+
+insert into public.categories (id, community_id, name, slug, sort_order) values
+  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Süßigkeiten', 'suessigkeiten', 1),
+  ('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'Salzige Snacks', 'salzige-snacks', 2),
+  ('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 'Getränke', 'getraenke', 3),
+  ('20000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001', 'Gebäck', 'gebaeck', 4),
+  ('20000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000001', 'Sonstiges', 'sonstiges', 5)
+on conflict (id) do nothing;
+
+insert into public.products (id, community_id, category_id, sku, name, brand, tracking_method, package_capacity, unit_of_measure, minimum_sealed_stock, allergen_information) values
+  ('30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'DEMO-TOF', 'Toffifee', 'Storck', 'PIECE_BASED', 15, 'pieces', 2, 'Haselnüsse, Milch, Soja'),
+  ('30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000002', 'DEMO-PRI', 'Pringles Paprika', 'Pringles', 'PERCENTAGE_BASED', 100, 'percent', 1, null),
+  ('30000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'DEMO-KBU', 'Kinder Bueno', 'Kinder', 'PIECE_BASED', 2, 'pieces', 2, null),
+  ('30000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'DEMO-HAR', 'Haribo Goldbären', 'Haribo', 'PERCENTAGE_BASED', 100, 'percent', 1, null),
+  ('30000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000003', 'DEMO-MON', 'Monster Energy', 'Monster', 'WHOLE_UNIT', 1, 'unit', 3, null),
+  ('30000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'DEMO-ORE', 'Oreo', 'Oreo', 'PIECE_BASED', 14, 'pieces', 1, null),
+  ('30000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000002', 'DEMO-CAS', 'Cashewkerne', 'Seeberger', 'WEIGHT_BASED', 200, 'g', 1, null)
+on conflict (id) do nothing;
+
+insert into public.stock_batches (id, community_id, product_id, original_quantity, remaining_sealed_quantity, package_capacity_snapshot, unit_of_measure_snapshot, tracking_method_snapshot) values
+  ('40000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', 3, 2, 15, 'pieces', 'PIECE_BASED'),
+  ('40000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', 2, 1, 100, 'percent', 'PERCENTAGE_BASED'),
+  ('40000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000003', 6, 6, 2, 'pieces', 'PIECE_BASED'),
+  ('40000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000004', 3, 3, 100, 'percent', 'PERCENTAGE_BASED'),
+  ('40000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000005', 4, 4, 1, 'unit', 'WHOLE_UNIT'),
+  ('40000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000006', 2, 2, 14, 'pieces', 'PIECE_BASED'),
+  ('40000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000007', 1, 1, 200, 'g', 'WEIGHT_BASED')
+on conflict (id) do nothing;
+
+insert into public.opened_packages (id, community_id, product_id, source_batch_id, package_code, initial_quantity, remaining_quantity, tracking_method_snapshot, unit_of_measure_snapshot, status, opened_at, version) values
+  ('50000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001', 'TOF-001', 15, 9, 'PIECE_BASED', 'pieces', 'OPENED', now() - interval '1 day', 1),
+  ('50000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000002', 'PRI-001', 100, 50, 'PERCENTAGE_BASED', 'percent', 'OPENED', now() - interval '2 days', 1)
+on conflict (id) do nothing;
+
+insert into public.stock_movements (community_id, product_id, stock_batch_id, opened_package_id, movement_type, quantity, unit_of_measure, package_capacity_snapshot, idempotency_key, created_at) values
+  ('10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001', null, 'GOODS_RECEIPT', 3, 'packages', 15, '60000000-0000-4000-8000-000000000001', now() - interval '2 days'),
+  ('10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', 'PACKAGE_OPENED', 1, 'packages', 15, '60000000-0000-4000-8000-000000000002', now() - interval '1 day'),
+  ('10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', 'PARTIAL_CONSUMPTION', 6, 'pieces', 15, '60000000-0000-4000-8000-000000000003', now() - interval '1 day'),
+  ('10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000002', null, 'GOODS_RECEIPT', 2, 'packages', 100, '60000000-0000-4000-8000-000000000004', now() - interval '3 days'),
+  ('10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000002', 'PACKAGE_OPENED', 1, 'packages', 100, '60000000-0000-4000-8000-000000000005', now() - interval '2 days'),
+  ('10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000002', 'PARTIAL_CONSUMPTION', 50, 'percent', 100, '60000000-0000-4000-8000-000000000006', now() - interval '1 day');
+
+select setval('public.package_code_seq', 2, true);
