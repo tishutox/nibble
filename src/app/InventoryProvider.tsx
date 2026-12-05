@@ -205,9 +205,10 @@ export function InventoryProvider({ children }: PropsWithChildren) {
     setState((current) => operation(current))
   }, [])
 
-  const startGuest = useCallback(async () => {
+  const startGuest = useCallback(async (captchaToken: string) => {
     if (isDemo || !supabase) throw new Error('Guest sign-in is unavailable.')
-    const { error: authError } = await supabase.auth.signInAnonymously()
+    if (!captchaToken) throw new Error('Complete the CAPTCHA before continuing.')
+    const { error: authError } = await supabase.auth.signInAnonymously({ options: { captchaToken } })
     if (authError) throw readableError(authError)
     await refresh()
   }, [refresh])

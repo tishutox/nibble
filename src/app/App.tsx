@@ -16,6 +16,7 @@ import {
 import { useInventory } from '../data/store'
 import { detectLowStock, formatDateTime, formatQuantity, getInventorySnapshot, type Product } from '../domain/inventory'
 import { productNameSchema } from '../domain/validation'
+import { TurnstileChallenge } from './TurnstileChallenge'
 
 const selfLinks = [
   { to: '/snacks', labelKey: 'snacks', icon: Cookie },
@@ -623,13 +624,24 @@ function ProductionWelcome() {
   const { startGuest } = useInventory()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaRetry, setCaptchaRetry] = useState(0)
+  const captchaSiteKey = import.meta.env.VITE_CAPTCHA_SITE_KEY
   async function guest() {
     setBusy(true); setError('')
-    try { await startGuest() }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Guest sign-in failed.') }
+    try { await startGuest(captchaToken ?? '') }
+    catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Guest sign-in failed.')
+      setCaptchaToken(null)
+      setCaptchaRetry((count) => count + 1)
+    }
     finally { setBusy(false) }
   }
-  return <div className="config-screen"><div className="config-card"><Logo /><span className="eyebrow">COMMUNITY ACCESS</span><h1>Welcome to VOIDventory</h1><p>Join the community snack shelf. A valid invitation code is required before inventory is visible.</p>{error && <div className="inline-error" role="alert">{error}</div>}<button className="button button-primary button-wide" onClick={() => void guest()} disabled={busy}>{busy ? 'Starting guest session…' : 'Continue as guest'} <ArrowRight size={16} /></button><Link className="button button-quiet button-wide" to="/admin/login">Administrator sign in</Link><p className="config-footnote">Guest sessions use a pseudonymous Supabase account. This is not guaranteed anonymity.</p></div></div>
+  return <div className="config-screen"><div className="config-card"><Logo /><span className="eyebrow">COMMUNITY ACCESS</span><h1>Welcome to VOIDventory</h1><p>Join the community snack shelf. A valid invitation code is required before inventory is visible.</p>{error && <div className="inline-error" role="alert">{error}</div>}
+    {captchaSiteKey
+      ? <TurnstileChallenge key={captchaRetry} siteKey={captchaSiteKey} onTokenChange={setCaptchaToken} />
+      : <div className="info-box" role="status">Guest access is disabled until a Turnstile site key is configured.</div>}
+    <button className="button button-primary button-wide" onClick={() => void guest()} disabled={busy || !captchaSiteKey || !captchaToken}>{busy ? 'Starting guest session…' : 'Continue as guest'} <ArrowRight size={16} /></button><Link className="button button-quiet button-wide" to="/admin/login">Administrator sign in</Link><p className="config-footnote">Guest sessions use a pseudonymous Supabase account. This is not guaranteed anonymity.</p></div></div>
 }
 
 function InvitationGate() {

@@ -85,7 +85,7 @@ Never put a Supabase service-role key, database password or other private creden
 ## Supabase setup
 
 1. Create a Supabase project and configure Auth to allow anonymous sign-in and administrator email/password sign-in. Disable public permanent-account registration.
-2. Add CAPTCHA protection to Supabase anonymous authentication in the dashboard before enabling public guest access. The current application does not yet render a CAPTCHA challenge; see [limitations](#known-limitations).
+2. Create a Cloudflare Turnstile widget for the GitHub Pages hostname (and `localhost` for local testing). Configure its **secret key** in Supabase Auth's CAPTCHA settings and keep it there. Set the widget's **site key** as `VITE_CAPTCHA_SITE_KEY` in `.env.local` and as a GitHub Actions variable. The app renders Turnstile and sends its one-time token with anonymous sign-in; guest sign-in stays disabled when the site key is missing.
 3. Install the Supabase CLI and link your project.
 4. Apply migrations deliberately:
 
@@ -132,8 +132,8 @@ Administrators remain scoped to communities with an active membership. The dashb
 The CI workflow runs on pull requests. The deploy workflow validates pushes to the default branch and publishes only after all checks pass.
 
 1. In repository Settings → Pages, select **GitHub Actions** as the source.
-2. Add repository Actions variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the production project.
-3. The workflow sets `VITE_APP_BASE_PATH` to the project subdirectory. For a custom domain or root host, change it to `/` and configure the domain in GitHub Pages. It publishes the isolated demo when either Supabase repository variable is missing; configure both `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to deploy the connected production app.
+2. Add repository Actions variables `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_CAPTCHA_SITE_KEY` for the production project.
+3. The workflow sets `VITE_APP_BASE_PATH` to the project subdirectory. For a custom domain or root host, change it to `/` and configure the domain in GitHub Pages. It publishes the isolated demo when any required Supabase or CAPTCHA variable is missing; configure all three to deploy the connected production app.
 4. Verify the deployed `/#/` route, `/#/admin/login`, manifest and service-worker scope.
 
 Do not configure the service-role key as a repository variable or secret for this frontend. Database migrations are applied separately and are never run by the deployment workflow.
@@ -169,7 +169,7 @@ Product master data is separate from physical package records. Goods receipts cr
 - The SQL migration currently implements invitation redemption, goods receipt, package opening, combined opening/consumption, partial/percentage consumption, whole-unit consumption, opened-package disposal, snack requests, voting and initial product creation. It does not yet implement all requested administrative correction/reversal/stocktake finalization/proposal approval workflows.
 - The stocktake screen updates browser-local demo stock and records discrepancy movements. It is not a production reconciliation RPC; do not use it to reconcile real stock.
 - Product/category editing, batch-level sealed disposal, pagination, production CSV export for all management datasets, and several admin sections are not complete.
-- The service worker precaches the application shell and avoids runtime API caching, but there is no update prompt UI, persistent safe offline snapshot timestamp, install prompt, or CAPTCHA widget yet.
+- The service worker precaches the application shell and avoids runtime API caching, but there is no update prompt UI, persistent safe offline snapshot timestamp or native install prompt yet.
 - The database migration has not been applied to a live Supabase project in this environment. RLS and RPC behavior require review/testing against a disposable local Supabase stack before production.
 - A production admin session must be an active database administrator membership; no Supabase project credentials are included here.
 

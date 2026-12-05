@@ -14,12 +14,14 @@ Ordinary snack consumption does not need a real name. Anonymous Supabase account
 
 No third-party analytics, payment processing, personal consumption leaderboard or public contribution ranking is implemented. Community operators remain responsible for access reviews, account deletion/anonymization, retention, privacy notices and applicable legal obligations.
 
+Cloudflare Turnstile is loaded only for anonymous sign-in. Its challenge request exposes browser/network information to Cloudflare; operators must disclose this in the community privacy notice.
+
 ## Operator checklist
 
 - Keep service-role keys, database passwords and CAPTCHA verification secrets off the frontend.
 - Disable public permanent-account registration.
-- Enable Supabase anonymous auth only with rate limits and dashboard CAPTCHA protection before public use. The CAPTCHA site-key variable is reserved but the current UI has no challenge widget.
-- Restrict GitHub repository variables to the public Supabase URL/publishable key.
+- Enable Supabase anonymous auth only with rate limits and dashboard CAPTCHA protection before public use. The app renders Cloudflare Turnstile and sends its token to Supabase; guest sign-in is disabled if the public site key is missing.
+- Keep the Turnstile secret in Supabase Auth CAPTCHA settings only. Restrict GitHub repository variables to the public Supabase URL, publishable key and Turnstile site key.
 - Test RLS and RPC permissions against a disposable Supabase project before onboarding real members.
 - Apply reviewed SQL migrations manually; do not reset/seed production.
 - Configure backups, retention, incident response and data removal outside this frontend.
