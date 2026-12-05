@@ -95,6 +95,11 @@ export interface InventoryState {
   proposals: ProductProposal[]
 }
 
+export function getVisibleMovements(state: Pick<InventoryState, 'products' | 'movements'>): Movement[] {
+  const activeProductIds = new Set(state.products.filter((product) => product.active).map((product) => product.id))
+  return state.movements.filter((movement) => activeProductIds.has(movement.productId))
+}
+
 export interface InventorySnapshot {
   sealed: number
   opened: OpenPackage[]

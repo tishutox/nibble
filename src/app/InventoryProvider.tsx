@@ -107,7 +107,8 @@ export function InventoryProvider({ children }: PropsWithChildren) {
     const failed = results.find((result) => result.error)
     if (failed?.error) throw readableError(failed.error)
 
-    const requestIds = (requestsResult.data ?? []).map((request) => request.id)
+    const activeRequests = (requestsResult.data ?? []).filter((request) => request.status !== 'ARCHIVED')
+    const requestIds = activeRequests.map((request) => request.id)
     const votesResult = requestIds.length
       ? await supabase.rpc('request_vote_summary', { p_community_id: targetCommunityId })
       : { data: [], error: null }
@@ -157,7 +158,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
     const votesByRequest = new Map<string, { upvotes: number; downvotes: number; my_vote: number | null }>(
       (votesResult.data ?? []).map((vote: { request_id: string; upvotes: number; downvotes: number; my_vote: number | null }) => [vote.request_id, vote]),
     )
-    const requests = (requestsResult.data ?? []).map((row) => ({
+    const requests = activeRequests.map((row) => ({
       id: row.id,
       name: row.requested_name,
       votes: Number(votesByRequest.get(row.id)?.upvotes ?? 0),
@@ -625,6 +626,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
         ...current,
         products: current.products.filter((item) => item.id !== productId),
         packages: current.packages.filter((item) => item.productId !== productId),
+        requests: current.requests.filter((request) => request.name.trim().toLowerCase() !== product.name.trim().toLowerCase()),
       }
     })
   }, [communityId, refresh, update])

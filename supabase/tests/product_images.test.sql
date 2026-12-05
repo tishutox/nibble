@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(16);
 
 insert into auth.users (id) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
@@ -19,6 +19,11 @@ select (public.member_create_product_with_visuals(
   'cccccccc-0000-4000-8000-000000000001', 'Test snack', '', 'Snacks',
   'WHOLE_UNIT', 1, 'unit', 1, 1, null, null, array[]::text[]
 )->>'product_id')::uuid;
+insert into public.snack_requests (community_id, product_id, requested_name, status)
+values
+  ('cccccccc-0000-4000-8000-000000000001', null, 'Test snack', 'OPEN'),
+  ('cccccccc-0000-4000-8000-000000000001', (select product from image_test_ids), 'Linked wish', 'PLANNED'),
+  ('cccccccc-0000-4000-8000-000000000001', null, 'Other snack', 'OPEN');
 
 select lives_ok(
   $$select public.member_update_product_image('cccccccc-0000-4000-8000-000000000001', product, 'data:image/jpeg;base64,AAAA') from image_test_ids$$,
@@ -43,6 +48,8 @@ select lives_ok(
   $$select public.member_delete_empty_product('cccccccc-0000-4000-8000-000000000001', product) from image_test_ids$$,
   'empty product can be deleted');
 select is((select is_active from public.products where id = (select product from image_test_ids)), false, 'deletion soft-deletes the product');
+select is((select count(*) from public.snack_requests where community_id = 'cccccccc-0000-4000-8000-000000000001' and status = 'ARCHIVED'), 2::bigint, 'matching and linked snack wishes are archived');
+select is((select status::text from public.snack_requests where community_id = 'cccccccc-0000-4000-8000-000000000001' and requested_name = 'Other snack'), 'OPEN', 'unrelated snack wishes remain visible');
 select throws_ok(
   $$select public.member_delete_empty_product('cccccccc-0000-4000-8000-000000000001', product) from image_test_ids$$,
   'P0002', 'PRODUCT_NOT_FOUND', 'deleted products cannot be deleted again');

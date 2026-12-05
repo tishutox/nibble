@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detectLowStock, formatQuantity, getInventorySnapshot, validateConsumption, type Product } from './inventory'
+import { detectLowStock, formatQuantity, getInventorySnapshot, getVisibleMovements, validateConsumption, type Product } from './inventory'
 import { initialDemoState } from '../data/demo'
 
 describe('inventory calculations', () => {
@@ -34,6 +34,19 @@ describe('inventory calculations', () => {
     }
     expect(detectLowStock(product, [])).toBe(true)
     expect(formatQuantity(9, 'pieces')).toBe('9 Stück')
+  })
+
+  it('hides movement history for inactive or deleted products', () => {
+    const activeProduct = initialDemoState.products[0]
+    const inactiveProduct = { ...initialDemoState.products[1], active: false }
+    const activeMovement = { id: 'active-movement', productId: activeProduct.id, type: 'GOODS_RECEIPT' as const, quantity: 1, unit: 'unit' as const, createdAt: '2026-01-01T00:00:00Z' }
+    const inactiveMovement = { ...activeMovement, id: 'inactive-movement', productId: inactiveProduct.id }
+    const deletedMovement = { ...activeMovement, id: 'deleted-movement', productId: 'deleted-product' }
+
+    expect(getVisibleMovements({
+      products: [activeProduct, inactiveProduct],
+      movements: [activeMovement, inactiveMovement, deletedMovement],
+    })).toEqual([activeMovement])
   })
 
   it('validates piece quantities and percentage remaining values separately', () => {

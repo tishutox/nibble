@@ -14,7 +14,7 @@ import {
   Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
 import { useInventory } from '../data/store'
-import { detectLowStock, formatDateTime, formatQuantity, getInventorySnapshot, type Product } from '../domain/inventory'
+import { detectLowStock, formatDateTime, formatQuantity, getInventorySnapshot, getVisibleMovements, type Product } from '../domain/inventory'
 import { findPotentialDuplicateProducts } from '../domain/productDuplicates'
 import { productNameSchema } from '../domain/validation'
 import type { ProductIcon, ProductLabel } from '../domain/productVisuals'
@@ -538,7 +538,7 @@ function RestockPage() {
 function ActivityPage() {
   const { state } = useInventory()
   const [filter, setFilter] = useState<'ALL' | 'CONSUMPTION' | 'RECEIPT'>('ALL')
-  const movements = state.movements.filter((movement) => {
+  const movements = getVisibleMovements(state).filter((movement) => {
     if (filter === 'CONSUMPTION') return movement.type.includes('CONSUMPTION') || movement.type === 'WHOLE_PACKAGE_CONSUMPTION'
     if (filter === 'RECEIPT') return movement.type === 'GOODS_RECEIPT'
     return true
@@ -651,7 +651,8 @@ function DashboardPage() {
   }, {})).map(([name, value]) => ({ name, value: Math.round(value * 10) / 10 })), [state])
   const bars = useMemo(() => {
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-    return days.map((day, index) => ({ day, consumption: state.movements.filter((movement) => movement.type.includes('CONSUMPTION') && new Date(movement.createdAt).getDay() === (index + 1) % 7).reduce((sum, movement) => sum + movement.quantity, 0) }))
+    const movements = getVisibleMovements(state)
+    return days.map((day, index) => ({ day, consumption: movements.filter((movement) => movement.type.includes('CONSUMPTION') && new Date(movement.createdAt).getDay() === (index + 1) % 7).reduce((sum, movement) => sum + movement.quantity, 0) }))
   }, [state])
   const COLORS = ['#b4a1ff', '#81c9aa', '#efbd76', '#78a5d7', '#d781b0']
   return <>
@@ -771,7 +772,7 @@ function DiscardDialog({ packageId, onClose, onDone }: { packageId: string; onCl
 function MovementsPage() {
   const { state } = useInventory()
   const csv = () => {
-    const rows = [['timestamp', 'product', 'type', 'quantity', 'unit', 'package'], ...state.movements.map((item) => [item.createdAt, state.products.find((p) => p.id === item.productId)?.name ?? '', item.type, String(item.quantity), item.unit, item.packageCode ?? ''])]
+    const rows = [['timestamp', 'product', 'type', 'quantity', 'unit', 'package'], ...getVisibleMovements(state).map((item) => [item.createdAt, state.products.find((p) => p.id === item.productId)?.name ?? '', item.type, String(item.quantity), item.unit, item.packageCode ?? ''])]
     const escape = (value: string) => /^[=+\-@]/.test(value) ? `'${value}` : value
     const blob = new Blob([rows.map((row) => row.map((field) => `"${escape(field).replaceAll('"', '""')}"`).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'nibble-movements.csv'; anchor.click(); URL.revokeObjectURL(url)

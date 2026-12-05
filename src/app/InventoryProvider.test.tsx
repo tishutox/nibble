@@ -1,6 +1,7 @@
 import { createElement, type PropsWithChildren } from 'react'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { initialDemoState } from '../data/demo'
 
 const { signInWithPassword, getSession, onAuthStateChange, from, rpc } = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
@@ -55,7 +56,10 @@ it('loads vote totals and the current vote without exposing voter identities', a
   rpc.mockResolvedValue({ data: [{ request_id: 'request-id', upvotes: 2, downvotes: 1, my_vote: -1 }], error: null })
   from.mockImplementation((table: string) => {
     const data = table === 'snack_requests'
-      ? [{ id: 'request-id', requested_name: 'Snack', status: 'OPEN', created_at: '2026-01-01' }]
+      ? [
+          { id: 'request-id', requested_name: 'Snack', status: 'OPEN', created_at: '2026-01-01' },
+          { id: 'archived-request-id', requested_name: 'Archived snack', status: 'ARCHIVED', created_at: '2026-01-02' },
+        ]
       : table === 'products'
         ? [{ id: 'product-id', category_id: 'category-id', name: 'Snack', tracking_method: 'PIECE_BASED', package_capacity: 15, unit_of_measure: 'pieces', minimum_sealed_stock: 1, is_active: true, icon_key: 'can-soda', labels: ['vegan', 'nuts'], image_path: 'data:image/png;base64,AAAA' }]
       : table === 'stock_batches'
@@ -96,6 +100,7 @@ it('loads vote totals and the current vote without exposing voter identities', a
   expect(result.current.state.requests[0].votes).toBe(2)
   expect(result.current.state.requests[0].downvotes).toBe(1)
   expect(result.current.state.requests[0].myVote).toBe(-1)
+  expect(result.current.state.requests).toHaveLength(1)
   expect(result.current.state.products[0].sealedBatches?.[0].contributorName).toBe('Anna')
   expect(result.current.state.products[0]).toMatchObject({ icon: 'can-soda', labels: ['vegan', 'nuts'], imageUrl: 'data:image/png;base64,AAAA' })
   expect(result.current.state.packages[0].contributorName).toBe('Ben')
@@ -127,4 +132,37 @@ it('loads vote totals and the current vote without exposing voter identities', a
     await result.current.deleteProduct('product-id')
   })
   expect(rpc).toHaveBeenCalledWith('member_delete_empty_product', { p_community_id: 'community-id', p_product_id: 'product-id' })
+})
+
+it('removes a matching snack wish when a demo product is deleted', async () => {
+  vi.stubEnv('VITE_DEMO_MODE', 'true')
+  vi.resetModules()
+  const product = initialDemoState.products.find((item) => item.id === 'cashews')!
+  const demoState = {
+    ...initialDemoState,
+    products: initialDemoState.products.map((item) => item.id === product.id ? { ...item, sealed: 0, sealedBatches: [] } : item),
+    requests: [
+      ...initialDemoState.requests,
+      { id: 'matching-wish', name: ` ${product.name.toUpperCase()} `, votes: 1, status: 'OPEN' as const, createdAt: '2026-01-01' },
+      { id: 'unrelated-wish', name: 'Other snack', votes: 1, status: 'OPEN' as const, createdAt: '2026-01-01' },
+    ],
+  }
+  const storage = new Map<string, string>([['voidventory:demo:v1', JSON.stringify(demoState)]])
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+  })
+  const { InventoryProvider } = await import('./InventoryProvider')
+  const { useInventory } = await import('../data/store')
+  const wrapper = ({ children }: PropsWithChildren) => createElement(InventoryProvider, null, children)
+  const { result } = renderHook(() => useInventory(), { wrapper })
+
+  await act(async () => {
+    await result.current.deleteProduct(product.id)
+  })
+
+  expect(result.current.state.requests.map((request) => request.id)).not.toContain('matching-wish')
+  expect(result.current.state.requests.map((request) => request.id)).toContain('unrelated-wish')
+  storage.delete('voidventory:demo:v1')
 })
