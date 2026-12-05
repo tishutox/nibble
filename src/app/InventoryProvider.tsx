@@ -63,7 +63,7 @@ export function InventoryProvider({ children }: PropsWithChildren) {
 
   const loadCommunity = useCallback(async (targetCommunityId: string) => {
     if (!supabase) return
-    const [categoriesResult, productsResult, batchesResult, packagesResult, movementsResult, requestsResult, proposalsResult] = await Promise.all([
+    const [categoriesResult, productsResult, batchesResult, packagesResult, movementsResult, requestsResult, votesResult, proposalsResult] = await Promise.all([
       supabase.from('categories').select('id,name').eq('community_id', targetCommunityId),
       supabase.from('products').select('id,category_id,sku,name,description,brand,tracking_method,package_capacity,unit_of_measure,minimum_sealed_stock,allergen_information,is_active')
         .eq('community_id', targetCommunityId).eq('is_active', true).order('name'),
@@ -74,18 +74,13 @@ export function InventoryProvider({ children }: PropsWithChildren) {
         .eq('community_id', targetCommunityId).order('created_at', { ascending: false }).limit(100),
       supabase.from('snack_requests').select('id,community_id,product_id,requested_name,description,status,created_at,updated_at')
         .eq('community_id', targetCommunityId).order('created_at', { ascending: false }),
+      supabase.from('snack_request_votes').select('request_id').eq('community_id', targetCommunityId),
       supabase.from('product_proposals').select('id,proposed_name,proposed_tracking_method,proposed_package_capacity,proposed_quantity,status,created_at')
         .eq('community_id', targetCommunityId).order('created_at', { ascending: false }),
     ])
-    const results = [categoriesResult, productsResult, batchesResult, packagesResult, movementsResult, requestsResult, proposalsResult]
+    const results = [categoriesResult, productsResult, batchesResult, packagesResult, movementsResult, requestsResult, votesResult, proposalsResult]
     const failed = results.find((result) => result.error)
     if (failed?.error) throw readableError(failed.error)
-
-    const requestIds = (requestsResult.data ?? []).map((request) => request.id)
-    const votesResult = requestIds.length
-      ? await supabase.from('snack_request_votes').select('request_id').in('request_id', requestIds)
-      : { data: [], error: null }
-    if (votesResult.error) throw readableError(votesResult.error)
 
     const categoryNames = new Map((categoriesResult.data ?? []).map((row) => [row.id, row.name]))
     const sealedByProduct = new Map<string, number>()
