@@ -205,6 +205,7 @@ td b { color: var(--text); font-weight: 600; }
 .setting-item { display: flex; min-height: 77px; align-items: center; gap: 14px; padding: 14px 17px; border-bottom: 1px solid var(--border-subtle); }
 .setting-item:last-child { border-bottom: 0; }
 .setting-icon { width: 36px; height: 36px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid var(--border); border-radius: 10px; color: var(--primary); background: var(--surface-raised); font-size: 16px; }
+.setting-icon .asset-icon { color: inherit; }
 .setting-item > div:nth-child(2) { display: grid; flex: 1; gap: 5px; }
 .setting-item b { font-size: 12px; }
 .setting-item span { color: var(--muted); font-size: 10px; line-height: 1.6; }

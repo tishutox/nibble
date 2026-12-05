@@ -44,6 +44,7 @@ it('shows actual production membership and hides the demo reset control', () => 
 
   expect(screen.getByText(/Mitgliedsstatus/)).toHaveTextContent('Test Community')
   expect(screen.getByText(/Mitgliedsstatus/)).toHaveTextContent('Mitgliedsstatus: Mitglied')
+  expect(screen.getByText('Sprache').closest('.setting-item')?.querySelector('.setting-icon .asset-icon')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Zurücksetzen' })).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: /GitHub/ })).toHaveAttribute('href', 'https://github.com/tishutox/nibble')
 })

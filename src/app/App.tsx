@@ -5,9 +5,9 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   AlertCircle, ArrowDownToLine, ArrowLeft, ArrowRight, BarChart3, Check,
-  ChevronDown, CircleHelp, ClipboardList, Coffee, DoorOpen, Download,
+  ChevronDown, ClipboardList, Coffee, DoorOpen, Download,
   ExternalLink, FileClock, LayoutDashboard, LogOut, Menu, Minus,
-  Plus, Search, Shield, Star, Sun, Trash2,
+  Plus, Search, Shield, Star, Trash2,
   TrendingDown, TrendingUp, Users, WifiOff, X,
 } from 'lucide-react'
 import {
@@ -629,12 +629,12 @@ function SettingsPage() {
   return <>
     <PageTitle eyebrow={t('preferences')} title={t('settings')} description={t('settingsDescription')} />
     <div className="settings-list">
-      <section className="setting-item"><div className="setting-icon"><Sun size={18} /></div><div><b>{t('appearance')}</b><span>{t('appearanceDescription')}</span></div><select value={theme} onChange={(event) => changeTheme(event.target.value)}><option value="dark">{t('dark')}</option><option value="light">{t('light')}</option><option value="system">{t('system')}</option></select></section>
-      <section className="setting-item"><div className="setting-icon">文</div><div><b>{t('language')}</b><span>{t('languageDescription')}</span></div><select value={i18n.language.startsWith('en') ? 'en' : 'de'} onChange={(event) => changeLocale(event.target.value)}><option value="de">Deutsch</option><option value="en">English</option></select></section>
-      <section className="setting-item"><div className="setting-icon"><Download size={18} /></div><div><b>{t('installApp')}</b><span>{t('installAppDescription')}</span>{showInstallTips && <small className="install-tips">{t('installInstructions')}</small>}</div><button className="button button-quiet" onClick={() => setShowInstallTips((value) => !value)}>{showInstallTips ? t('close') : t('installationHelp')}</button></section>
-      <section className="setting-item"><div className="setting-icon"><Shield size={18} /></div><div><b>{t('community')}</b><span>{communityName ?? (isDemo ? t('demoCommunity') : t('communityUnavailable'))}<br />{t('membershipStatus')}: {membershipStatus}</span></div><Link className="button button-quiet" to="/admin/login">{t('openManagement')}</Link></section>
-      <section className="setting-item"><div className="setting-icon"><CircleHelp size={18} /></div><div><b>{t('aboutNibble')}</b><span>Community-powered snack management · v0.1.0</span></div><a className="button button-quiet" href="https://github.com/tishutox/nibble" target="_blank" rel="noreferrer">{t('github')} <ExternalLink size={14} /></a></section>
-      {isDemo && <section className="setting-item danger-setting"><div className="setting-icon"><Trash2 size={18} /></div><div><b>{t('resetDemoData')}</b><span>{t('resetDemoDataDescription')}</span></div><button className="button button-danger" onClick={() => { localStorage.removeItem('voidventory:demo:v1'); window.location.reload() }}>{t('reset')}</button></section>}
+      <section className="setting-item"><div className="setting-icon"><SvgIcon name="sun(1)" size={18} /></div><div><b>{t('appearance')}</b><span>{t('appearanceDescription')}</span></div><select value={theme} onChange={(event) => changeTheme(event.target.value)}><option value="dark">{t('dark')}</option><option value="light">{t('light')}</option><option value="system">{t('system')}</option></select></section>
+      <section className="setting-item"><div className="setting-icon"><SvgIcon name="languages" size={18} /></div><div><b>{t('language')}</b><span>{t('languageDescription')}</span></div><select value={i18n.language.startsWith('en') ? 'en' : 'de'} onChange={(event) => changeLocale(event.target.value)}><option value="de">Deutsch</option><option value="en">English</option></select></section>
+      <section className="setting-item"><div className="setting-icon"><SvgIcon name="download" size={18} /></div><div><b>{t('installApp')}</b><span>{t('installAppDescription')}</span>{showInstallTips && <small className="install-tips">{t('installInstructions')}</small>}</div><button className="button button-quiet" onClick={() => setShowInstallTips((value) => !value)}>{showInstallTips ? t('close') : t('installationHelp')}</button></section>
+      <section className="setting-item"><div className="setting-icon"><SvgIcon name="user-round-shield" size={18} /></div><div><b>{t('community')}</b><span>{communityName ?? (isDemo ? t('demoCommunity') : t('communityUnavailable'))}<br />{t('membershipStatus')}: {membershipStatus}</span></div><Link className="button button-quiet" to="/admin/login">{t('openManagement')}</Link></section>
+      <section className="setting-item"><div className="setting-icon"><SvgIcon name="info" size={18} /></div><div><b>{t('aboutNibble')}</b><span>Community-powered snack management · v0.1.0</span></div><a className="button button-quiet" href="https://github.com/tishutox/nibble" target="_blank" rel="noreferrer">{t('github')} <ExternalLink size={14} /></a></section>
+      {isDemo && <section className="setting-item danger-setting"><div className="setting-icon"><SvgIcon name="trash" size={18} /></div><div><b>{t('resetDemoData')}</b><span>{t('resetDemoDataDescription')}</span></div><button className="button button-danger" onClick={() => { localStorage.removeItem('voidventory:demo:v1'); window.location.reload() }}>{t('reset')}</button></section>}
     </div>
   </>
 }
