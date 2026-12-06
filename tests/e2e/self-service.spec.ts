@@ -5,9 +5,9 @@ test('browses and searches the seeded snack shelf', async ({ page }) => {
   await expect(page).toHaveTitle('nibble<>')
   await expect(page.getByRole('link', { name: 'nibble<> Startseite' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Snack-Zeit!' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Snack-Zeit!' })).toHaveCSS('font-family', /LINE Seed JP/)
+  await expect(page.getByRole('heading', { name: 'Snack-Zeit!' })).toHaveCSS('font-family', /72/)
   expect(await page.evaluate(async () => {
-    const faces = await Promise.all([100, 400, 700, 800].map((weight) => document.fonts.load(`${weight} 14px "LINE Seed JP"`)))
+    const faces = await Promise.all([300, 400, 600, 700, 900].map((weight) => document.fonts.load(`${weight} 14px "72"`)))
     return faces.every((loaded) => loaded.length > 0 && loaded.every((font) => font.status === 'loaded'))
   })).toBe(true)
   await expect(page.getByRole('button', { name: 'Toffifee ansehen' })).toBeVisible()

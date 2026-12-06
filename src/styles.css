@@ -3,32 +3,38 @@
 @tailwind utilities;
 
 @font-face {
-  font-family: 'LINE Seed JP';
-  src: url('/fonts/LINE_Seed_JP/LINESeedJP-Thin.ttf') format('truetype');
-  font-weight: 100;
+  font-family: '72';
+  src: url('/fonts/72/72-Light.woff2') format('woff2'), url('/fonts/72/72-Light.woff') format('woff');
+  font-weight: 300;
   font-display: swap;
 }
 @font-face {
-  font-family: 'LINE Seed JP';
-  src: url('/fonts/LINE_Seed_JP/LINESeedJP-Regular.ttf') format('truetype');
+  font-family: '72';
+  src: url('/fonts/72/72-Regular.woff2') format('woff2'), url('/fonts/72/72-Regular.woff') format('woff');
   font-weight: 400;
   font-display: swap;
 }
 @font-face {
-  font-family: 'LINE Seed JP';
-  src: url('/fonts/LINE_Seed_JP/LINESeedJP-Bold.ttf') format('truetype');
+  font-family: '72';
+  src: url('/fonts/72/72-Semibold.woff2') format('woff2'), url('/fonts/72/72-Semibold.woff') format('woff');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: '72';
+  src: url('/fonts/72/72-Bold.woff2') format('woff2'), url('/fonts/72/72-Bold.woff') format('woff');
   font-weight: 700;
   font-display: swap;
 }
 @font-face {
-  font-family: 'LINE Seed JP';
-  src: url('/fonts/LINE_Seed_JP/LINESeedJP-ExtraBold.ttf') format('truetype');
-  font-weight: 800;
+  font-family: '72';
+  src: url('/fonts/72/72-Black.woff2') format('woff2'), url('/fonts/72/72-Black.woff') format('woff');
+  font-weight: 900;
   font-display: swap;
 }
 
 :root {
-  font-family: 'LINE Seed JP', ui-sans-serif, system-ui, sans-serif;
+  font-family: '72', ui-sans-serif, system-ui, sans-serif;
   color: #f4f4f5;
   background: #101114;
   font-synthesis: none;
