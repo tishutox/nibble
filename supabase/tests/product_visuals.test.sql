@@ -1,5 +1,5 @@
 begin;
-select plan(15);
+select plan(17);
 
 insert into auth.users (id) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
@@ -26,6 +26,10 @@ select lives_ok(
   $$select public.member_update_product_visuals('cccccccc-0000-4000-8000-000000000001', product, 'bottle-plastic', array['pork']) from visual_test_ids$$,
   'member can edit an existing product');
 select is((select labels from public.products where id = (select product from visual_test_ids)), array['pork'], 'edit replaces labels');
+select lives_ok(
+  $$select public.member_update_product_visuals('cccccccc-0000-4000-8000-000000000001', product, null, array['honey']) from visual_test_ids$$,
+  'member can select the honey label');
+select is((select labels from public.products where id = (select product from visual_test_ids)), array['honey'], 'honey label is stored');
 select lives_ok(
   $$select public.member_update_product_visuals('cccccccc-0000-4000-8000-000000000001', product, null, array[]::text[]) from visual_test_ids$$,
   'member can clear icon and labels');

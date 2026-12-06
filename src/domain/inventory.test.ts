@@ -34,6 +34,8 @@ describe('inventory calculations', () => {
     }
     expect(detectLowStock(product, [])).toBe(true)
     expect(formatQuantity(9, 'pieces')).toBe('9 Stück')
+    expect(formatQuantity(1, 'packages', 'en')).toBe('1 package')
+    expect(formatQuantity(2, 'packages', 'en')).toBe('2 packages')
   })
 
   it('hides movement history for inactive or deleted products', () => {

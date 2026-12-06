@@ -16,4 +16,6 @@ The Turnstile site key is public. Configure the matching Turnstile secret only i
 
 Migrations are intentionally not run by the frontend deployment workflow. Link the Supabase CLI to the intended project, inspect pending migrations, back up production, then apply `supabase db push` through a separate approved operator process. Do not use `supabase db reset` against production.
 
+Apply the honey-label migration before enabling the label in production; older database constraints reject it. After applying it, set the repository variable `VITE_HONEY_LABEL_ENABLED` to `true` and redeploy. The demo supports the label without this setting.
+
 The GitHub Pages deploy workflow always builds in production mode. Missing Supabase configuration therefore displays a setup error instead of silently publishing local demo data. Configure the Supabase URL, publishable key and Turnstile site key for the connected production app. Configure Turnstile as the Supabase CAPTCHA provider before enabling anonymous sign-in. A local demo is enabled explicitly in `.env.development` or by setting `VITE_DEMO_MODE=true` for a local preview only.

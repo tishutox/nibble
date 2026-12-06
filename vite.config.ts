@@ -19,8 +19,8 @@ export default defineConfig(({ mode }) => {
         includeAssets: ['icons/voidventory.svg', 'icons/voidventory-192.svg', 'icons/voidventory-512.svg'],
         manifest: {
           id: base,
-          name: 'nibble[]',
-          short_name: 'nibble[]',
+          name: 'nibble<>',
+          short_name: 'nibble<>',
           description: 'Community-powered snack inventory management',
           theme_color: '#101114',
           background_color: '#101114',
@@ -34,7 +34,8 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+          globPatterns: ['**/*.{js,css,html,svg,woff2,ttf}'],
+          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           navigateFallback: 'index.html',
           runtimeCaching: [],
         },

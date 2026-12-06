@@ -1,6 +1,6 @@
 # Architecture
 
-nibble[] is a single React/Vite deployment with two route groups: member self-service and the administrator workspace. Both share the same product and package domain, Supabase Auth session, validation and PostgreSQL community scope. There is no separate application server.
+nibble&lt;&gt; is a single React/Vite deployment with two route groups: member self-service and the administrator workspace. Both share the same product and package domain, Supabase Auth session, validation and PostgreSQL community scope. There is no separate application server.
 
 ## Runtime boundaries
 

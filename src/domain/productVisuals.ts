@@ -21,6 +21,7 @@ export const productLabels = [
   ['fish', 'Mit Fisch', 'fish-symbol'],
   ['egg', 'Mit Ei', 'egg'],
   ['milk', 'Mit Milch', 'carton'],
+  ['honey', 'Mit Honig', 'jar'],
   ['nuts', 'Mit Nüssen', 'nut'],
   ['wheat', 'Mit Weizen', 'wheat'],
   ['nut-free', 'Nussfrei', 'nut-off'],

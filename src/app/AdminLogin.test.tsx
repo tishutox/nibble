@@ -49,9 +49,9 @@ describe('administrator sign-in', () => {
     window.turnstile = { render: renderWidget, remove: vi.fn() }
 
     render(<MemoryRouter initialEntries={['/admin/login']}><App /></MemoryRouter>)
-    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'admin@example.com' } })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } })
-    const submit = screen.getByRole('button', { name: /sign in/i })
+    fireEvent.change(screen.getByLabelText('E-Mail-Adresse'), { target: { value: 'admin@example.com' } })
+    fireEvent.change(screen.getByLabelText('Passwort'), { target: { value: 'password' } })
+    const submit = screen.getByRole('button', { name: /anmelden/i })
     expect(submit).toBeDisabled()
     await waitFor(() => expect(renderWidget).toHaveBeenCalledOnce())
 
@@ -69,8 +69,8 @@ describe('administrator sign-in', () => {
     vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'public-key')
     vi.stubEnv('VITE_CAPTCHA_SITE_KEY', '')
     render(<MemoryRouter initialEntries={['/admin/login']}><App /></MemoryRouter>)
-    expect(screen.getByRole('button', { name: /sign in/i })).toBeDisabled()
-    expect(screen.getByRole('status')).toHaveTextContent('Turnstile site key')
+    expect(screen.getByRole('button', { name: /anmelden/i })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Turnstile-Schlüssels')
   })
 
   it('keeps the form mounted during session refresh so sign-in errors remain visible', async () => {
@@ -86,15 +86,15 @@ describe('administrator sign-in', () => {
     }
 
     const { rerender } = render(<MemoryRouter initialEntries={['/admin/login']}><App /></MemoryRouter>)
-    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'admin@example.com' } })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } })
+    fireEvent.change(screen.getByLabelText('E-Mail-Adresse'), { target: { value: 'admin@example.com' } })
+    fireEvent.change(screen.getByLabelText('Passwort'), { target: { value: 'password' } })
     await waitFor(() => expect(options).toBeDefined())
     act(() => options?.callback('captcha-token'))
-    fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
+    fireEvent.click(screen.getByRole('button', { name: /anmelden/i }))
 
     inventory.loading = true
     rerender(<MemoryRouter initialEntries={['/admin/login']}><App /></MemoryRouter>)
-    expect(screen.getByLabelText('Email address')).toHaveValue('admin@example.com')
+    expect(screen.getByLabelText('E-Mail-Adresse')).toHaveValue('admin@example.com')
     inventory.loading = false
     rerender(<MemoryRouter initialEntries={['/admin/login']}><App /></MemoryRouter>)
     await act(async () => rejectSignIn(new Error('This account does not have administrator access.')))
@@ -107,6 +107,6 @@ describe('administrator sign-in', () => {
     inventory.error = 'Connection failed'
     render(<MemoryRouter initialEntries={['/admin/login']}><App /></MemoryRouter>)
     expect(screen.getByRole('alert')).toHaveTextContent('Connection failed')
-    expect(screen.getByLabelText('Email address')).toBeInTheDocument()
+    expect(screen.getByLabelText('E-Mail-Adresse')).toBeInTheDocument()
   })
 })

@@ -1,5 +1,6 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import '../locales'
 import { TurnstileChallenge, type TurnstileWidgetOptions } from './TurnstileChallenge'
 
 afterEach(() => {

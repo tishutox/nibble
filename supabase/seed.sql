@@ -1,10 +1,10 @@
 -- Development-only sample community. Never run this seed against production.
 insert into public.communities (id, name, slug, timezone, default_locale)
-values ('10000000-0000-4000-8000-000000000001', 'nibble[]', 'void-informatik', 'Europe/Berlin', 'de')
+values ('10000000-0000-4000-8000-000000000001', 'nibble<>', 'void-informatik', 'Europe/Berlin', 'de')
 on conflict (id) do nothing;
 
 insert into public.community_settings (community_id, display_name)
-values ('10000000-0000-4000-8000-000000000001', 'nibble[]')
+values ('10000000-0000-4000-8000-000000000001', 'nibble<>')
 on conflict (community_id) do nothing;
 
 insert into public.categories (id, community_id, name, slug, sort_order) values

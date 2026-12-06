@@ -134,7 +134,13 @@ export function getInventorySnapshot(product: Product, packages: OpenPackage[]):
 
 export function formatQuantity(value: number, unit: Product['unit'] | 'packages', locale = 'de-DE'): string {
   const formatted = new Intl.NumberFormat(locale, { maximumFractionDigits: unit === 'g' ? 1 : 0 }).format(value)
-  const labels: Record<Product['unit'] | 'packages', string> = {
+  const labels: Record<Product['unit'] | 'packages', string> = locale.startsWith('en') ? {
+    unit: value === 1 ? 'unit' : 'units',
+    pieces: value === 1 ? 'piece' : 'pieces',
+    percent: '%',
+    g: 'g',
+    packages: value === 1 ? 'package' : 'packages',
+  } : {
     unit: value === 1 ? 'Einheit' : 'Einheiten',
     pieces: value === 1 ? 'Stück' : 'Stück',
     percent: '%',

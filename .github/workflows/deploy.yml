@@ -33,6 +33,7 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
           VITE_CAPTCHA_SITE_KEY: ${{ vars.VITE_CAPTCHA_SITE_KEY }}
+          VITE_HONEY_LABEL_ENABLED: ${{ vars.VITE_HONEY_LABEL_ENABLED }}
           VITE_DEMO_MODE: false
       - uses: actions/upload-pages-artifact@v3
         with:

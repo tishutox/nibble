@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 export interface TurnstileWidgetOptions {
   sitekey: string
@@ -55,6 +56,7 @@ export function TurnstileChallenge({
   siteKey: string
   onTokenChange: (token: string | null) => void
 }) {
+  const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
   const [loadError, setLoadError] = useState(false)
   const [retry, setRetry] = useState(0)
@@ -93,8 +95,8 @@ export function TurnstileChallenge({
   return <div className="turnstile-challenge">
     <div ref={containerRef} />
     {loadError && <div className="inline-error" role="alert">
-      CAPTCHA konnte nicht geladen oder bestätigt werden. Bitte erneut versuchen.
-      <button className="text-link" type="button" onClick={() => setRetry((count) => count + 1)}>Erneut versuchen</button>
+      {t('captchaFailed')}
+      <button className="text-link" type="button" onClick={() => setRetry((count) => count + 1)}>{t('retry')}</button>
     </div>}
   </div>
 }
