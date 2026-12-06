@@ -211,3 +211,21 @@ test('switches the shelf, product dialog, wishes and management to English', asy
   await expect(page.getByRole('heading', { name: 'Analytics' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Stock status' })).toBeVisible()
 })
+
+test('keeps analytics charts within their panels on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/#/admin/analytics')
+
+  const chartsFit = await page.locator('.donut-container svg').evaluateAll((charts) =>
+    charts.every((chart) => {
+      const bounds = chart.getBoundingClientRect()
+      return [...chart.querySelectorAll('.recharts-pie-sector')].every((sector) => {
+        const { x, y, width, height } = (sector as SVGGraphicsElement).getBBox()
+        return x >= 0 && y >= 0 && x + width <= bounds.width && y + height <= bounds.height
+      })
+    }),
+  )
+
+  expect(chartsFit).toBe(true)
+  await expect(page.locator('html')).toHaveJSProperty('scrollWidth', await page.locator('html').evaluate((element) => element.clientWidth))
+})
